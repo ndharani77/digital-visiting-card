@@ -207,7 +207,7 @@ export default function CardPreviewDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="card-preview-drawer-title"
-        className="relative flex h-full w-full flex-col overflow-y-auto border-l border-slate-200 bg-slate-50 shadow-2xl sm:w-1/2"
+        className="relative flex h-full w-full flex-col overflow-y-auto border-l border-slate-200 bg-slate-50 shadow-2xl sm:w-[45%]"
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
           <div className="min-w-0">
@@ -225,7 +225,7 @@ export default function CardPreviewDrawer({
         </header>
         <section aria-label="Card management" className="sticky top-[73px] z-10 border-b border-slate-200 bg-white px-4 py-3">
           {!isActive && <p role="status" className="mb-2 text-sm text-amber-800">Inactive - public card access is disabled.</p>}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {isActive && (
               <button
                 type="button"

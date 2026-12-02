@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Globe, LoaderCircle, Mail, MapPin, Phone, Linkedin, MessageCircle, Share2, Facebook, Link2, UserPlus, X, Pencil } from "lucide-react";
 import VisitingCardFace from "@/components/VisitingCardFace";
 import QRCodeDownloads from "@/components/QRCodeDownloads";
@@ -48,6 +48,7 @@ function isCompanyLocationList(value: unknown): value is CompanyLocation[] {
 
 export default function PublicCardPage({ params }: { params: Promise<{ id: string }> }) {
   const [card, setCard] = useState<VisitingCard | null>(null);
+  const viewTrackedFor = useRef("");
   const [companyPreview, setCompanyPreview] = useState<CompanyPreviewSettings | null>(null);
   const [companyBranding, setCompanyBranding] = useState<CompanyBranding | null>(null);
   const [companyLocations, setCompanyLocations] = useState<CompanyLocation[]>([]);
@@ -130,6 +131,22 @@ export default function PublicCardPage({ params }: { params: Promise<{ id: strin
     }
     void loadCard();
   }, [id]);
+
+  useEffect(() => {
+    if (!card || window.parent !== window || viewTrackedFor.current === card.id) return;
+    viewTrackedFor.current = card.id;
+
+    async function recordView() {
+      try {
+        const response = await fetch(`/api/public/cards/${encodeURIComponent(card.id)}/view`, { method: "POST" });
+        if (!response.ok) throw new Error(`Unable to record card view (HTTP ${response.status}).`);
+      } catch (viewError) {
+        console.error("Unable to record public visiting card view:", viewError);
+      }
+    }
+
+    void recordView();
+  }, [card]);
 
   useEffect(() => {
     const previewCardId = card?.id ?? "";

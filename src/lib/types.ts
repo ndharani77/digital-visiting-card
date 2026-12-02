@@ -22,6 +22,7 @@ export type VisitingCard = {
   logoData?: string;
   backgroundColor?: string;
   accentColor?: string;
+  viewCount?: number;
   preview?: CompanyPreviewSettings;
   isActive: boolean;
   createdAt: string;

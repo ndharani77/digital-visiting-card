@@ -57,6 +57,7 @@ type CardRow = {
   linkedin: string;
   linkedin_name: string;
   is_active: boolean;
+  view_count: number;
   preview: CompanyPreviewSettings | null;
   created_at: Date | string;
   company_name: string;
@@ -232,6 +233,7 @@ function toVisitingCard(row: CardRow): VisitingCard {
     logoData: row.card_logo || row.company_logo,
     backgroundColor: DEFAULT_CARD_BACKGROUND,
     accentColor: DEFAULT_CARD_ACCENT,
+    viewCount: row.view_count,
     preview: row.preview ?? undefined,
     isActive: row.is_active,
     createdAt: new Date(row.created_at).toISOString(),
@@ -243,7 +245,7 @@ function cardProjection(db: ReturnType<typeof getDatabase>) {
     c.id, c.company_id, c.employee_id, c.full_name, c.designation,
     c.branch_id, (SELECT b.name FROM branches b WHERE b.id = c.branch_id) AS branch_name,
     c.country_code, c.mobile, c.email, c.address, c.website, c.linkedin,
-    c.linkedin_name, c.logo_data AS card_logo, c.is_active, c.preview, c.created_at,
+    c.linkedin_name, c.logo_data AS card_logo, c.is_active, c.view_count, c.preview, c.created_at,
     co.name AS company_name, co.address AS company_address, co.logo_data AS company_logo,
     co.website AS company_website, co.preview AS company_preview
   `;
@@ -285,6 +287,7 @@ function getLocalCard(card: VisitingCard, state: Awaited<ReturnType<typeof readJ
     company: branch?.name ?? company.name,
     website: branch?.website || company.website,
     logoData: card.logoData || branch?.logoData || company.logoData,
+    viewCount: card.viewCount ?? 0,
     preview: card.preview ?? (branch?.preview as VisitingCard["preview"]) ?? company.preview,
   };
 }
@@ -1323,6 +1326,47 @@ export async function getPublicCard(id: string): Promise<{ card: VisitingCard; c
       cardAppearance: DEFAULT_CARD_APPEARANCE,
     },
   };
+}
+
+export async function recordPublicCardView(id: string): Promise<number | null> {
+  if (usesJsonStorage()) {
+    return updateJsonPlatform((state) => {
+      const card = state.cards.find((item) => item.id === id && item.isActive);
+      if (!card) return null;
+
+      const company = state.companies.find((item) => item.id === card.companyId && item.status === "active");
+      const employee = state.employees.find((item) => item.id === card.employeeId && item.companyId === card.companyId);
+      const branch = state.branches.find((item) => item.id === card.branchId && item.companyId === card.companyId);
+      if (!company || !employee || employee.status !== "active" || (branch && branch.status !== "active")) {
+        return null;
+      }
+
+      card.viewCount = (card.viewCount ?? 0) + 1;
+      return card.viewCount;
+    });
+  }
+
+  const db = getDatabase();
+  const rows = await db`
+    UPDATE cards c
+    SET view_count = c.view_count + 1
+    FROM companies co
+    JOIN employees e ON e.company_id = co.id
+    WHERE c.id = ${id}
+      AND c.company_id = co.id
+      AND c.employee_id = e.id
+      AND c.is_active = true
+      AND co.status = 'active'
+      AND e.status = 'active'
+      AND (
+        c.branch_id IS NULL OR EXISTS (
+          SELECT 1 FROM branches b
+          WHERE b.id = c.branch_id AND b.company_id = c.company_id AND b.status = 'active'
+        )
+      )
+    RETURNING c.view_count
+  `;
+  return rows[0] ? Number(rows[0].view_count) : null;
 }
 
 export async function createCardForUser(

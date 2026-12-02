@@ -10,14 +10,16 @@ import { WorkspaceLayoutContext } from "@/layout/WorkspaceLayoutContext";
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const publicCardRoute = /^\/card\/[^/]+\/?$/.test(pathname);
+  const publicCardFormRoute = /^\/f\/[^/]+\/?$/.test(pathname);
   const [authenticatedCardPath, setAuthenticatedCardPath] = useState<string | null>(null);
-  const [canvasCardForm, setCanvasCardForm] = useState(false);
+  const [cardFormMode, setCardFormMode] = useState<{ pathname: string; canvas: boolean } | null>(null);
 
   useEffect(() => {
-    setCanvasCardForm(
-      pathname === "/create-card" &&
-      new URLSearchParams(window.location.search).get("canvas") === "1"
-    );
+    setCardFormMode({
+      pathname,
+      canvas: pathname === "/create-card" &&
+        new URLSearchParams(window.location.search).get("canvas") === "1",
+    });
   }, [pathname]);
 
   useEffect(() => {
@@ -41,7 +43,10 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     };
   }, [pathname, publicCardRoute]);
 
-  const showWorkspace = pathname !== "/login" &&
+  const isCardFormRoute = pathname === "/create-card";
+  const cardFormModeResolved = !isCardFormRoute || cardFormMode?.pathname === pathname;
+  const canvasCardForm = cardFormMode?.pathname === pathname && cardFormMode.canvas;
+  const showWorkspace = pathname !== "/login" && !publicCardFormRoute && cardFormModeResolved && !canvasCardForm &&
     (!publicCardRoute || authenticatedCardPath === pathname);
 
   if (!showWorkspace) return children;
@@ -54,7 +59,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="min-w-0 flex-1">
           {!publicCardRoute && <WorkspaceHeader showDashboardLink={pathname !== "/"} />}
-          <div className="workspace-route-content" style={canvasCardForm ? { paddingTop: 0 } : undefined}>{children}</div>
+          <div className="workspace-route-content">{children}</div>
         </div>
       </div>
     </WorkspaceLayoutContext.Provider>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { Download, FileSpreadsheet, QrCode, Upload } from "lucide-react";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
@@ -23,9 +23,16 @@ type ContactDetails = {
   linkedin: string;
 };
 
+type ImportLocation = {
+  id: string;
+  name: string;
+  officeLocation: string;
+};
+
 type ImportRow = {
   rowNumber: number;
   contact: ContactDetails;
+  locationId?: string;
   errors: string[];
   selected: boolean;
   cardId?: string;
@@ -42,6 +49,16 @@ const headers = {
   address: ["officeaddress", "address"],
   linkedin: ["linkedinprofile", "linkedin"],
 };
+
+function isImportLocation(value: unknown): value is ImportLocation {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    "id" in value && typeof value.id === "string" &&
+    "name" in value && typeof value.name === "string" &&
+    "officeLocation" in value && typeof value.officeLocation === "string"
+  );
+}
 
 function normalizeHeader(value: unknown) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -124,6 +141,40 @@ export default function ImportContactsBulk() {
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState("");
+  const [locations, setLocations] = useState<ImportLocation[]>([]);
+  const [locationsLoading, setLocationsLoading] = useState(true);
+  const [locationError, setLocationError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLocations() {
+      try {
+        const response = await fetch("/api/company");
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message = result && typeof result === "object" && "message" in result && typeof result.message === "string"
+            ? result.message
+            : "Unable to load company locations.";
+          throw new Error(message);
+        }
+        if (!result || typeof result !== "object" || !("locations" in result) ||
+            !Array.isArray(result.locations) || !result.locations.every(isImportLocation)) {
+          throw new Error("Company locations response is invalid.");
+        }
+        if (!cancelled) setLocations(result.locations);
+      } catch (loadError) {
+        if (!cancelled) {
+          setLocationError(loadError instanceof Error ? loadError.message : "Unable to load company locations.");
+        }
+      } finally {
+        if (!cancelled) setLocationsLoading(false);
+      }
+    }
+
+    void loadLocations();
+    return () => { cancelled = true; };
+  }, []);
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -201,6 +252,7 @@ export default function ImportContactsBulk() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...row.contact,
+            address: locations.find((location) => location.id === row.locationId)?.officeLocation ?? row.contact.address,
             company: DEFAULT_COMPANY,
             website: DEFAULT_WEBSITE,
             backgroundColor: DEFAULT_CARD_BACKGROUND,
@@ -271,7 +323,7 @@ export default function ImportContactsBulk() {
         <div>
           <h2 className="font-bold text-slate-900">Prepare your spreadsheet</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
-            The first worksheet must have Full Name, Designation, Mobile, and Email columns.
+            The first worksheet must have Full Name, Designation, Mobile, and Email columns. Choose an employee location in the preview to use its office address instead of the spreadsheet address.
           </p>
         </div>
         <button
@@ -302,6 +354,11 @@ export default function ImportContactsBulk() {
       {error && (
         <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">
           {error}
+        </p>
+      )}
+      {locationError && (
+        <p role="alert" className="mt-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          Could not load company locations: {locationError}. You can still use addresses from the spreadsheet.
         </p>
       )}
 
@@ -335,8 +392,14 @@ export default function ImportContactsBulk() {
             </div>
           </div>
 
+          {!locationsLoading && locations.length === 0 && (
+            <p className="mb-3 text-sm text-slate-500">
+              No company locations are configured. You can still use each address from the spreadsheet.
+            </p>
+          )}
+
           <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[700px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Select</th>
@@ -344,6 +407,7 @@ export default function ImportContactsBulk() {
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Phone</th>
                   <th className="px-4 py-3">Email</th>
+                  <th className="px-4 py-3">Employee location</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
@@ -380,6 +444,39 @@ export default function ImportContactsBulk() {
                       <td className="px-4 py-3 font-medium text-slate-900">{row.contact.fullName || "—"}</td>
                       <td className="px-4 py-3 text-slate-600">{row.contact.countryCode} {row.contact.mobile}</td>
                       <td className="px-4 py-3 text-slate-600">{row.contact.email || "—"}</td>
+                      <td className="px-4 py-3">
+                        <select
+                          aria-label={`Location for ${row.contact.fullName || `Excel row ${row.rowNumber}`}`}
+                          value={row.locationId ?? ""}
+                          disabled={saving || Boolean(row.cardId) || locationsLoading}
+                          onChange={(event) => {
+                            const locationId = event.currentTarget.value;
+                            const selectedLocation = locations.find((location) => location.id === locationId);
+                            setRows((current) =>
+                              current.map((item) =>
+                                item.rowNumber === row.rowNumber
+                                  ? {
+                                      ...item,
+                                      locationId: locationId || undefined,
+                                      errors: rowErrors({
+                                        ...item.contact,
+                                        address: selectedLocation?.officeLocation ?? item.contact.address,
+                                      }),
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="min-w-48 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-700 disabled:opacity-60"
+                        >
+                          <option value="">
+                            {locationsLoading ? "Loading locations..." : "Use spreadsheet address"}
+                          </option>
+                          {locations.map((location) => (
+                            <option key={location.id} value={location.id}>{location.name}</option>
+                          ))}
+                        </select>
+                      </td>
                       <td className="px-4 py-3">
                         {row.cardId ? (
                           <Link

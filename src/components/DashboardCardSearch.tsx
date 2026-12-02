@@ -173,7 +173,7 @@ export default function DashboardCardSearch({
             {normalizedQuery ? `No cards match “${query}”.` : filter === "active" ? "There are no active cards." : "There are no inactive cards."}
           </p>
         ) : (
-          <div className="dashboard-card-grid grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="dashboard-card-grid grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {matchingCards.map((card) => (
               <CardPreviewTile key={card.id} card={card} onSelect={setSelectedCard} />
             ))}

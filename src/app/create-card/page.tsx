@@ -404,7 +404,7 @@ export default function CreateCardPage() {
 
   return (
     <div className={isCanvas || publicFormIdentifier ? "min-h-screen bg-slate-50" : "flex min-h-screen flex-col md:flex-row"}>
-      {!isCanvas && !publicFormIdentifier && <Sidebar />}
+      {!isCanvas && routeModeResolved && !publicFormIdentifier && <Sidebar />}
       <main className={isCanvas || publicFormIdentifier ? "min-w-0 p-4 sm:p-5" : "min-w-0 flex-1 p-5 md:p-8 xl:p-10"}>
         <div className={`create-card-shell mx-auto w-full ${isCanvas || publicFormIdentifier ? "max-w-2xl" : "max-w-4xl"}`}>
           {publicFormIdentifier ? (

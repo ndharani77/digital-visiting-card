@@ -219,7 +219,7 @@ function CardSection({
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{cards.length}</span>
       </div>
-      <div className="dashboard-card-grid grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="dashboard-card-grid grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {cards.map((card) => (
           <CardPreviewTile key={card.id} card={card} onSelect={onSelectCard} />
         ))}

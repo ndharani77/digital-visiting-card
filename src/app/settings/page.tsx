@@ -470,7 +470,9 @@ export default function CompanySettingsPage() {
             </div>
           </section>
 
-          <PasswordChangeForm redirectOnSuccess={false} locale={preferences.locale} />
+          <div className="mx-auto mb-6 w-full max-w-6xl">
+            <PasswordChangeForm redirectOnSuccess={false} locale={preferences.locale} />
+          </div>
         </div>
       </main>
     </div>
