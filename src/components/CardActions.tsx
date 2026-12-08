@@ -2,26 +2,33 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ellipsis, Power, QrCode, Trash2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Ellipsis, Power, QrCode, Trash2, X } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import QRCodeDownloads from "@/components/QRCodeDownloads";
 import type { UserRole } from "@/lib/types";
 
 export default function CardActions({
   cardId,
   cardName,
   isActive,
-  qrViewerPath,
+  qrPath,
   role = "COMPANY_ADMIN",
+  onQrDialogOpenChange,
 }: {
   cardId: string;
   cardName: string;
   isActive: boolean;
-  qrViewerPath: string;
+  qrPath: string;
   role?: UserRole;
+  onQrDialogOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [qrUrl, setQrUrl] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [error, setError] = useState("");
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -39,6 +46,20 @@ export default function CardActions({
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
   }, [open]);
+
+  useEffect(() => {
+    if (!qrDialogOpen) return;
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setQrDialogOpen(false);
+        onQrDialogOpenChange(false);
+      }
+    }
+
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [qrDialogOpen, onQrDialogOpenChange]);
 
   async function toggleActive() {
     setUpdatingStatus(true);
@@ -77,7 +98,8 @@ export default function CardActions({
   }
 
   return (
-    <div ref={actionsRef} className="relative">
+    <>
+      <div ref={actionsRef} className="relative">
       <button
         type="button"
         aria-label={`Actions for ${cardName}`}
@@ -91,16 +113,19 @@ export default function CardActions({
       </button>
       {open && (
         <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 min-w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-          <a
+          <button
+            type="button"
             role="menuitem"
-            href={qrViewerPath}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setOpen(false)}
+            onClick={() => {
+              setOpen(false);
+              setQrUrl(`${window.location.origin}${qrPath}`);
+              setQrDialogOpen(true);
+              onQrDialogOpenChange(true);
+            }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
           >
             <QrCode size={16} aria-hidden="true" />QR code
-          </a>
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -167,6 +192,41 @@ export default function CardActions({
           </section>
         </div>
       )}
-    </div>
+      </div>
+      {qrDialogOpen && qrUrl && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`qr-code-title-${cardId}`}
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4 text-left">
+              <div>
+                <h2 id={`qr-code-title-${cardId}`} className="text-lg font-bold text-slate-950">QR code</h2>
+                <p className="mt-1 text-sm text-slate-600">Scan to open {cardName}&apos;s digital visiting card.</p>
+              </div>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setQrDialogOpen(false);
+                  onQrDialogOpenChange(false);
+                }}
+                aria-label="Close QR code"
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mx-auto mt-5 w-fit rounded-xl border border-slate-200 bg-white p-3">
+              <QRCodeSVG value={qrUrl} size={220} level="H" includeMargin title={`QR code for ${cardName}`} />
+            </div>
+            <QRCodeDownloads name={cardName} value={qrUrl} className="mt-4" />
+          </section>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }

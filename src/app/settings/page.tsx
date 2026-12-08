@@ -1,20 +1,13 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
-import { Bell, Building2, Check, ImagePlus, LoaderCircle, MonitorCog, Palette } from "lucide-react";
+import { Bell, Building2, ImagePlus, LoaderCircle, MonitorCog } from "lucide-react";
 import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
 import PasswordChangeForm from "@/components/PasswordChangeForm";
 import {
-  COMPANY_THEMES,
-  COMPANY_THEME_COLORS,
-  CARD_APPEARANCES,
   DEFAULT_COMPANY_THEME,
-  DEFAULT_CARD_APPEARANCE,
-  COMPANY_SIDEBAR_COLORS,
-  isCardAppearance,
   isCompanyTheme,
-  type CardAppearance,
   type CompanyTheme,
 } from "@/lib/company-theme";
 import {
@@ -26,20 +19,6 @@ import {
 import type { AppLocale } from "@/lib/user-preferences";
 import { translate } from "@/lib/messages";
 import { DEFAULT_COMPANY_LOGO } from "@/lib/card-defaults";
-
-const themeLabels: Record<CompanyTheme, string> = {
-  blue: "theme.blue",
-  teal: "theme.teal",
-  violet: "theme.violet",
-  rose: "theme.rose",
-  amber: "theme.amber",
-};
-
-const appearanceLabels: Record<CardAppearance, string> = {
-  classic: "card.classic",
-  midnight: "card.midnight",
-  sand: "card.sand",
-};
 
 const localeLabels: Record<AppLocale, string> = {
   en: "language.english",
@@ -69,7 +48,6 @@ export default function CompanySettingsPage() {
   const [companyName, setCompanyName] = useState("");
   const [logoData, setLogoData] = useState("");
   const [theme, setTheme] = useState<CompanyTheme>(DEFAULT_COMPANY_THEME);
-  const [cardAppearance, setCardAppearance] = useState<CardAppearance>(DEFAULT_CARD_APPEARANCE);
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_USER_PREFERENCES);
   const [brandingLoading, setBrandingLoading] = useState(true);
   const [preferencesLoading, setPreferencesLoading] = useState(true);
@@ -114,8 +92,7 @@ export default function CompanySettingsPage() {
         if (!companyResult || typeof companyResult !== "object" ||
             !("companyName" in companyResult) || typeof companyResult.companyName !== "string" ||
             !("logoData" in companyResult) || typeof companyResult.logoData !== "string" ||
-            !("theme" in companyResult) || !isCompanyTheme(companyResult.theme) ||
-            !("cardAppearance" in companyResult) || !isCardAppearance(companyResult.cardAppearance)) {
+            !("theme" in companyResult) || !isCompanyTheme(companyResult.theme)) {
           throw new Error("Company dashboard settings are invalid.");
         }
         if (!preferencesResponse.ok) throw new Error(responseMessage(preferencesResult, "Unable to load personal preferences."));
@@ -124,7 +101,6 @@ export default function CompanySettingsPage() {
           setCompanyName(companyResult.companyName);
           setLogoData(companyResult.logoData);
           setTheme(companyResult.theme);
-          setCardAppearance(companyResult.cardAppearance);
           document.documentElement.dataset.companyTheme = companyResult.theme;
           setPreferences(preferencesResult);
           document.documentElement.dataset.displayDensity = preferencesResult.displayDensity;
@@ -188,21 +164,19 @@ export default function CompanySettingsPage() {
       const response = await fetch("/api/company", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyName, logoData, theme, cardAppearance }),
+        body: JSON.stringify({ companyName, logoData, theme }),
       });
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(responseMessage(result, "Unable to save company appearance."));
       if (!result || typeof result !== "object" ||
           !("companyName" in result) || typeof result.companyName !== "string" ||
           !("logoData" in result) || typeof result.logoData !== "string" ||
-          !("theme" in result) || !isCompanyTheme(result.theme) ||
-          !("cardAppearance" in result) || !isCardAppearance(result.cardAppearance)) {
+          !("theme" in result) || !isCompanyTheme(result.theme)) {
         throw new Error("Company dashboard settings response is invalid.");
       }
       setCompanyName(result.companyName);
       setLogoData(result.logoData);
       setTheme(result.theme);
-      setCardAppearance(result.cardAppearance);
       document.documentElement.dataset.companyTheme = result.theme;
       window.dispatchEvent(new CustomEvent("company-branding-updated", {
         detail: { name: result.companyName, logoData: result.logoData },
@@ -254,17 +228,17 @@ export default function CompanySettingsPage() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 p-5 md:p-8 xl:p-10">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto w-full max-w-[1440px]">
           <header className="mb-7">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Workspace preferences</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">{t("settings.title")}</h1>
             <p className="mt-1 text-sm text-slate-500">{t("settings.subtitle")}</p>
           </header>
 
-          <section aria-labelledby="theme-heading" className="mx-auto mb-6 w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-            <div className="mb-8 grid gap-8 border-b border-slate-100 pb-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <section aria-labelledby="branding-heading" className="mb-6 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+            <div>
               <div>
-                <h2 className="text-xl font-bold text-slate-950">{t("settings.dashboardBranding")}</h2>
+                <h2 id="branding-heading" className="text-xl font-bold text-slate-950">{t("settings.dashboardBranding")}</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-500">{t("settings.dashboardBrandingDescription")}</p>
                 <label className="mt-5 block text-sm font-semibold text-slate-700">
                   {t("settings.companyName")}
@@ -309,76 +283,6 @@ export default function CompanySettingsPage() {
                 </div>
               </div>
 
-              <aside aria-label={t("settings.dashboardPreview")} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">{t("settings.dashboardPreview")}</p>
-                <div className="rounded-xl p-4 text-white shadow-lg" style={{ backgroundColor: COMPANY_SIDEBAR_COLORS[theme] }}>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">
-                      {logoData
-                        ? <Image src={logoData} alt="" width={40} height={40} unoptimized className="h-full w-full object-contain" />
-                        : <Building2 size={20} className="text-slate-500" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold">{companyName || t("settings.companyName")}</span>
-                      <span className="block text-[11px] text-slate-400">Card Reader</span>
-                    </span>
-                  </div>
-                  <div className="mt-5 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ backgroundColor: COMPANY_THEME_COLORS[theme] }}>
-                    {t("nav.dashboard")}
-                  </div>
-                </div>
-              </aside>
-            </div>
-            <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                <Palette size={21} />
-              </span>
-              <div>
-                <h2 id="theme-heading" className="text-xl font-bold text-slate-950">{t("settings.theme")}</h2>
-                <p className="mt-1 text-sm leading-6 text-slate-500">{t("settings.themeDescription")}</p>
-              </div>
-            </div>
-            <fieldset disabled={brandingLoading || savingBranding} className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <legend className="sr-only">Choose a company color theme</legend>
-              {COMPANY_THEMES.map((option) => (
-                <label key={option} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
-                  theme === option ? "border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/15" : "border-slate-200 hover:bg-slate-50"
-                }`}>
-                  <input
-                    type="radio"
-                    name="company-theme"
-                    value={option}
-                    checked={theme === option}
-                    onChange={() => { setTheme(option); setBrandingMessage(""); }}
-                    className="sr-only"
-                  />
-                  <span className="h-9 w-9 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: COMPANY_THEME_COLORS[option] }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-slate-900">{t(themeLabels[option] as Parameters<typeof translate>[1])}</span>
-                    <span className="block text-xs text-slate-500">{COMPANY_THEME_COLORS[option]}</span>
-                  </span>
-                  {theme === option && <Check size={18} className="text-blue-700" aria-hidden="true" />}
-                </label>
-              ))}
-            </fieldset>
-            <div className="mt-8 border-t border-slate-100 pt-6">
-              <h3 className="text-base font-bold text-slate-900">{t("settings.cardAppearance")}</h3>
-              <p className="mt-1 text-sm text-slate-500">{t("settings.cardAppearanceDescription")}</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {CARD_APPEARANCES.map((option) => (
-                  <label key={option} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 ${
-                    cardAppearance === option ? "border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/15" : "border-slate-200 hover:bg-slate-50"
-                  }`}>
-                    <input type="radio" name="card-appearance" value={option} checked={cardAppearance === option} onChange={() => {
-                      setCardAppearance(option);
-                      setBrandingMessage("");
-                    }} className="sr-only" />
-                    <span className="h-9 w-9 shrink-0 rounded-lg border border-slate-300" style={{ backgroundColor: option === "classic" ? "#fff" : option === "midnight" ? "#111827" : "#fff7ed" }} />
-                    <span className="text-sm font-semibold text-slate-900">{t(appearanceLabels[option] as Parameters<typeof translate>[1])}</span>
-                    {cardAppearance === option && <Check size={17} className="ml-auto text-blue-700" aria-hidden="true" />}
-                  </label>
-                ))}
-              </div>
             </div>
             {brandingLoading && <p role="status" className="mt-4 text-sm text-slate-500">{t("settings.loading")}</p>}
             {brandingError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{brandingError}</p>}
@@ -396,7 +300,7 @@ export default function CompanySettingsPage() {
             </div>
           </section>
 
-          <section aria-labelledby="preferences-heading" className="mx-auto mb-6 w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+          <section aria-labelledby="preferences-heading" className="mb-6 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
             <div className="flex items-start gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
                 <MonitorCog size={21} />
@@ -470,7 +374,7 @@ export default function CompanySettingsPage() {
             </div>
           </section>
 
-          <div className="mx-auto mb-6 w-full max-w-6xl">
+          <div className="mb-6 w-full">
             <PasswordChangeForm redirectOnSuccess={false} locale={preferences.locale} />
           </div>
         </div>

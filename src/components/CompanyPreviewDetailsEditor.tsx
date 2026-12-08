@@ -495,7 +495,7 @@ export default function CompanyPreviewDetailsEditor({
     <div className={embedded ? embeddedClass : "flex min-h-screen flex-col md:flex-row"}>
       {!embedded && <Sidebar />}
       <Content className={embedded ? embeddedContentClass : "min-w-0 flex-1 p-5 md:p-8 xl:p-10"}>
-        <div className={`mx-auto ${embedded ? "max-w-3xl" : "max-w-5xl"}`}>
+        <div className={`mx-auto w-full ${embedded ? (scrollable ? "max-w-3xl" : "max-w-[1440px]") : "max-w-5xl"}`}>
           {cardId && !embedded && <Link href="/my-cards" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-600"><ArrowLeft size={16} />Back to My Visiting Cards</Link>}
           <header className="mb-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-blue-50/50 p-4 shadow-sm">
             <div className="flex items-center justify-between gap-4">

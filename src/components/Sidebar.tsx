@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useContext, useEffect, useState } from "react";
+import { DEFAULT_COMPANY_LOGO } from "@/lib/card-defaults";
 import {
   Building2,
   CreditCard,
@@ -12,7 +13,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Palette,
   Settings2,
   ArrowLeftRight,
   X,
@@ -57,7 +57,7 @@ const companyNavigation: NavigationItem[] = [
   { href: "/my-cards", label: "Visiting Cards", messageKey: "nav.cards", icon: CreditCard },
   { href: "/bulk-management", label: "Import / Export", messageKey: null, icon: ArrowLeftRight },
   { href: "/company", label: "Company Profile", messageKey: "nav.companyProfile", icon: Building2 },
-  { href: "/settings", label: "Settings", messageKey: "nav.settings", icon: Palette },
+  { href: "/settings", label: "Settings", messageKey: "nav.settings", icon: Settings2 },
 ];
 
 const employeeNavigation: NavigationItem[] = [
@@ -163,8 +163,8 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
   function navClass(href: string) {
     return `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-colors ${
       isHighlighted(href)
-        ? "bg-blue-500/15 text-white ring-1 ring-inset ring-blue-400/20"
-        : "text-slate-300 hover:bg-white/5 hover:text-white"
+        ? "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200"
+        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
     }`;
   }
 
@@ -196,21 +196,29 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         : employeeNavigation;
   const translateNavigation = (label: string, key: MessageKey | null) =>
     key ? translate(locale, key) : label;
-  const companyLogo = companyBrand?.logoData ? (
+  const useSuppliedDefaultLogo = !companyBrand?.logoData ||
+    companyBrand.logoData === DEFAULT_COMPANY_LOGO ||
+    companyBrand.logoData === "/brihaspathi-brand.png" ||
+    companyBrand.logoData === "/brihaspathi-brand-cropped.jpg";
+  const companyLogo = companyBrand?.logoData && !useSuppliedDefaultLogo ? (
     <Image
       src={companyBrand.logoData}
       alt={`${companyBrand.name} logo`}
       width={44}
       height={44}
       unoptimized
-      className="h-full w-full rounded-xl object-contain"
+      className="h-full w-full object-contain object-left"
     />
   ) : (
-    <CreditCard size={21} />
+    <Image
+      src="/brihaspathi-brand-cropped.jpg"
+      alt="Brihaspathi Technologies logo"
+      width={180}
+      height={48}
+      unoptimized
+      className="h-full w-full object-contain object-left"
+    />
   );
-  const brandName = companyBrand?.name || "Card Reader";
-  const brandSubtitle = companyBrand ? "Card Reader" : "Digital Business Cards";
-
   async function switchCompany(companyId: string) {
     setSwitchingCompany(true);
     setAccountError("");
@@ -247,13 +255,13 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     if (user.role !== "SUPER_ADMIN") return null;
     if (activeCompanyId) {
       return (
-        <div className={`rounded-xl px-3 py-2 ${mobile ? "col-span-2 border border-slate-200 bg-slate-50" : "mb-5 border border-white/10 bg-white/[0.04]"}`}>
+        <div className={`rounded-xl px-3 py-2 ${mobile ? "col-span-2 border border-slate-200 bg-slate-50" : "mb-5 border border-slate-200 bg-slate-50"}`}>
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Company workspace</p>
           <button
             type="button"
             disabled={switchingCompany}
             onClick={() => void switchCompany("")}
-            className={`mt-1 text-xs font-semibold underline underline-offset-2 disabled:opacity-60 ${mobile ? "text-blue-700" : "text-blue-300"}`}
+            className="mt-1 text-xs font-semibold text-blue-700 underline underline-offset-2 disabled:opacity-60"
           >
             {switchingCompany ? "Changing workspace..." : "All workspaces"}
           </button>
@@ -261,14 +269,14 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
       );
     }
     return (
-      <label className={`block rounded-xl px-3 py-2 ${mobile ? "col-span-2 border border-slate-200 bg-slate-50" : "mb-5 border border-white/10 bg-white/[0.04]"}`}>
+      <label className={`block rounded-xl px-3 py-2 ${mobile ? "col-span-2 border border-slate-200 bg-slate-50" : "mb-5 border border-slate-200 bg-slate-50"}`}>
         <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Active company</span>
         <select
           aria-label="Select active company"
           value={activeCompanyId ?? ""}
           disabled={switchingCompany}
           onChange={(event) => void switchCompany(event.target.value)}
-          className={`w-full bg-transparent text-sm outline-none disabled:opacity-60 ${mobile ? "text-slate-900" : "text-white"}`}
+          className="w-full bg-transparent text-sm text-slate-900 outline-none disabled:opacity-60"
         >
           <option value="" className="text-slate-900">All companies</option>
           {companies.map((company) => (
@@ -283,14 +291,10 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     <>
       <header className="fixed inset-x-0 top-0 z-40 flex h-[68px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur md:hidden">
         <Link href="/" className="flex min-w-0 items-center gap-3">
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
-            companyBrand?.logoData ? "bg-white" : "bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-700/20"
+          <span className={`flex h-12 w-[180px] shrink-0 items-center justify-start overflow-hidden rounded-xl border border-slate-200 bg-white px-2 py-1 ${
+            useSuppliedDefaultLogo || companyBrand?.logoData ? "overflow-hidden" : "rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-700/20"
           }`}>
             {companyLogo}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold tracking-tight text-slate-900">{brandName}</span>
-            <span className="block text-[11px] text-slate-500">{brandSubtitle}</span>
           </span>
         </Link>
         <button
@@ -338,29 +342,34 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         </nav>
       )}
 
-      <aside style={{ backgroundColor: "var(--company-sidebar-background)" }} className={`${persistent ? "fixed inset-y-0 left-0 z-50" : "sticky top-0"} hidden h-screen w-[264px] shrink-0 flex-col overflow-y-auto px-4 py-6 text-white md:flex`}>
-        <Link href="/" className="mb-6 flex min-w-0 items-center gap-3 px-2">
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
-            companyBrand?.logoData ? "bg-white" : "bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-lg shadow-blue-950/30"
+      <aside className={`${persistent ? "fixed inset-y-0 left-0 z-50" : "sticky top-0"} hidden h-screen w-[264px] shrink-0 flex-col overflow-y-auto bg-white px-4 py-6 text-slate-800 shadow-sm md:flex`}>
+        <Link href="/" className="mb-6 flex min-w-0 items-center rounded-xl border border-slate-200 bg-white p-2">
+          <span className={`flex h-14 w-full items-center justify-start overflow-hidden rounded-lg ${
+            useSuppliedDefaultLogo || companyBrand?.logoData ? "overflow-hidden" : "rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-lg shadow-blue-950/30"
           }`}>
-            {companyBrand?.logoData ? (
+            {companyBrand?.logoData && !useSuppliedDefaultLogo ? (
               <Image
                 src={companyBrand.logoData}
                 alt={`${companyBrand.name} logo`}
                 width={44}
                 height={44}
                 unoptimized
-                className="h-full w-full object-contain"
+                className="h-full w-full object-contain object-left"
               />
-            ) : <CreditCard size={23} />}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[15px] font-bold tracking-tight">{brandName}</span>
-            <span className="mt-0.5 block text-[11px] text-slate-400">{brandSubtitle}</span>
+            ) : (
+              <Image
+                src="/brihaspathi-brand-cropped.jpg"
+                alt="Brihaspathi Technologies logo"
+                width={220}
+                height={56}
+                unoptimized
+                className="h-full w-full object-contain object-left"
+              />
+            )}
           </span>
         </Link>
         {companyControl()}
-        {accountError && <p role="alert" className="mb-3 px-2 text-xs text-red-300">{accountError}</p>}
+        {accountError && <p role="alert" className="mb-3 px-2 text-xs text-red-600">{accountError}</p>}
 
         <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
           {isPlatformWideAdmin ? "Platform" : "Workspace"}
@@ -379,15 +388,15 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
           ))}
         </nav>
 
-        <div className="mt-auto flex items-center justify-between rounded-xl px-3.5 py-2">
-          <span className="text-sm font-medium text-slate-300">Admin</span>
+        <div className="mt-auto flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2">
+          <span className="text-sm font-medium text-slate-600">Admin</span>
           <button
             type="button"
             aria-label={signingOut ? "Signing out" : "Sign out"}
             title={signingOut ? "Signing out" : "Sign out"}
             onClick={() => void signOut()}
             disabled={signingOut}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 hover:text-white disabled:opacity-60"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-60"
           >
             <LogOut size={18} />
           </button>

@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ellipsis, LoaderCircle, Power, QrCode, Trash2, X } from "lucide-react";
+import { LoaderCircle, Power, Trash2, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import QRCodeDownloads from "@/components/QRCodeDownloads";
 import VisitingCardFace from "@/components/VisitingCardFace";
 import type { UserRole, VisitingCard } from "@/lib/types";
-import { getCardPreviewPath, getCardQrPath, getCardQrViewerPath } from "@/lib/card-slug";
+import { getCardPreviewPath, getCardQrPath } from "@/lib/card-slug";
 
 export default function CardPreviewDrawer({
   card,
@@ -22,12 +22,10 @@ export default function CardPreviewDrawer({
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
   const previewResizeObserverRef = useRef<ResizeObserver | null>(null);
   const previewMutationObserverRef = useRef<MutationObserver | null>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
   const previewHistoryPathRef = useRef<string | null>(null);
   const hasPreviewHistoryEntryRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const [isActive, setIsActive] = useState(card.isActive);
-  const [actionsOpen, setActionsOpen] = useState(false);
   const [qrUrl, setQrUrl] = useState("");
   const [previewHeight, setPreviewHeight] = useState<number | null>(null);
   const [frameLoaded, setFrameLoaded] = useState(false);
@@ -143,28 +141,11 @@ export default function CardPreviewDrawer({
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      if (actionsOpen) {
-        setActionsOpen(false);
-        return;
-      }
       closeDrawer();
     }
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [actionsOpen, closeDrawer]);
-
-  useEffect(() => {
-    if (!actionsOpen) return;
-
-    function closeOnOutsideClick(event: PointerEvent) {
-      if (event.target instanceof Node && !actionsRef.current?.contains(event.target)) {
-        setActionsOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [actionsOpen]);
+  }, [closeDrawer]);
 
   useEffect(() => {
     function handlePreviewMessage(event: MessageEvent<unknown>) {
@@ -273,61 +254,6 @@ export default function CardPreviewDrawer({
             <X size={20} aria-hidden="true" />
           </button>
         </header>
-        <section aria-label="Card management" className="sticky top-[73px] z-10 border-b border-slate-200 bg-white px-4 py-3">
-          {!isActive && <p role="status" className="mb-2 text-sm text-amber-800">Inactive - public card access is disabled.</p>}
-          <div className="flex justify-end">
-            <div ref={actionsRef} className="relative">
-              <button
-                type="button"
-                aria-label={`Actions for ${card.fullName}`}
-                aria-haspopup="menu"
-                aria-expanded={actionsOpen}
-                disabled={updatingStatus || deleting}
-                onClick={() => setActionsOpen((open) => !open)}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
-              >
-                <Ellipsis size={20} aria-hidden="true" />
-              </button>
-              {actionsOpen && (
-                <div role="menu" aria-label={`Actions for ${card.fullName}`} className="absolute right-0 top-full z-30 mt-1 min-w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  <a
-                    role="menuitem"
-                    href={getCardQrViewerPath(card)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${card.fullName}'s QR code in a new tab`}
-                    onClick={() => setActionsOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    <QrCode size={16} aria-hidden="true" />QR code
-                  </a>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={updatingStatus || deleting}
-                    onClick={() => { setActionsOpen(false); void toggleActive(); }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
-                  >
-                    {updatingStatus ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Power size={16} aria-hidden="true" />}
-                    {updatingStatus ? "Updating..." : isActive ? "Deactivate" : "Activate"}
-                  </button>
-                  {role !== "EMPLOYEE" && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={updatingStatus || deleting}
-                      onClick={() => { setActionsOpen(false); setError(""); setDeleteConfirmationOpen(true); }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
-                    >
-                      <Trash2 size={16} aria-hidden="true" />Delete
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-          {error && !deleteConfirmationOpen && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-        </section>
         <div className="px-2 pb-3 pt-1 sm:px-3 sm:pb-4 sm:pt-2">
           {isActive ? (
             <div className="relative mx-auto w-full max-w-[500px]">
@@ -370,6 +296,31 @@ export default function CardPreviewDrawer({
             <QRCodeDownloads name={card.fullName} value={qrUrl} className="mt-4" />
           </section>
         )}
+        <section aria-label="Card management" className="mt-auto px-4 pb-4 pt-1">
+          {!isActive && <p role="status" className="mb-2 text-sm text-amber-800">Inactive - public card access is disabled.</p>}
+          <div className={`grid gap-2 ${role === "EMPLOYEE" ? "grid-cols-1" : "grid-cols-2"}`}>
+            <button
+              type="button"
+              disabled={updatingStatus || deleting}
+              onClick={() => void toggleActive()}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+            >
+              {updatingStatus ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Power size={17} aria-hidden="true" />}
+              {updatingStatus ? "Updating..." : isActive ? "Deactivate" : "Activate"}
+            </button>
+            {role !== "EMPLOYEE" && (
+              <button
+                type="button"
+                disabled={updatingStatus || deleting}
+                onClick={() => { setError(""); setDeleteConfirmationOpen(true); }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+              >
+                <Trash2 size={17} aria-hidden="true" />Delete
+              </button>
+            )}
+          </div>
+          {error && !deleteConfirmationOpen && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        </section>
       </aside>
       {deleteConfirmationOpen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4">

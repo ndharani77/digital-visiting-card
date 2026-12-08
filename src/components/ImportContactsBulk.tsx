@@ -318,7 +318,7 @@ export default function ImportContactsBulk() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+    <section className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="font-bold text-slate-900">Prepare your spreadsheet</h2>

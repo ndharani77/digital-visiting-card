@@ -181,7 +181,7 @@ main :is(section, article, form)[class*="rounded-2xl"][class*="border"][class*="
   margin-inline: auto;
 }
 .workspace-route-content main.min-w-0.flex-1 > div.create-card-shell {
-  max-width: 60rem;
+  max-width: 90rem;
 }
 .workspace-route-content main.min-w-0.flex-1 > div:first-child:not([class*="mx-auto"]) {
   width: 100%;
@@ -190,7 +190,7 @@ main :is(section, article, form)[class*="rounded-2xl"][class*="border"][class*="
 }
 .workspace-route-content main.min-w-0.flex-1 > div[class*="mx-auto"] > form {
   width: 100%;
-  max-width: 60rem;
+  max-width: 90rem;
   margin-inline: auto;
 }
 .workspace-route-content main.min-w-0.flex-1 > div > header {

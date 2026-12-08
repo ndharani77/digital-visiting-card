@@ -17,7 +17,6 @@ import {
 import Sidebar from "@/components/Sidebar";
 import DashboardCardSearch from "@/components/DashboardCardSearch";
 import CreateCardDrawerButton from "@/components/CreateCardDrawerButton";
-import CompanyNotifications from "@/components/CompanyNotifications";
 import SuperAdminDashboard from "@/components/SuperAdminDashboard";
 import { getActiveCompanyId, requirePageUser } from "@/lib/auth";
 import { getCardQrPath } from "@/lib/card-slug";
@@ -236,13 +235,6 @@ export default async function Dashboard() {
               <p className="mt-2 text-sm text-slate-500">
                 {company ? `${company.name} workspace` : "All company workspaces"}
               </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {user.role !== "EMPLOYEE" && <CompanyNotifications locale={user.locale} showCompany={user.role === "SUPER_ADMIN"} />}
-              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-sm">
-                {isPlatformWideView ? <ShieldCheck size={15} /> : isCompanyAdmin ? <Building2 size={15} /> : <UserRound size={15} />}
-                {user.branchId ? "Branch administrator" : roleLabels[dashboardRole]}
-              </span>
             </div>
           </header>
 

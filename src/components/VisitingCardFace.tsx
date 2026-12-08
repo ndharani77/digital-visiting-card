@@ -119,7 +119,7 @@ export default function VisitingCardFace({
             value={fullName}
             onChange={(event) => onFieldChange("fullName", event.target.value)}
             placeholder="Your Name"
-            className="w-full break-words border-b border-transparent bg-transparent text-xl font-bold leading-tight tracking-tight text-slate-950 outline-none focus:border-[var(--card-preview-accent)]"
+            className="min-h-9 w-full break-words border-b border-transparent bg-transparent text-base font-bold leading-tight tracking-tight text-slate-950 outline-none focus:border-[var(--card-preview-accent)] sm:text-xl"
           />
         ) : (
           <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-slate-950">
@@ -133,7 +133,7 @@ export default function VisitingCardFace({
             value={designation}
             onChange={(event) => onFieldChange("designation", event.target.value)}
             placeholder="Your Designation"
-            className="mt-2 w-full break-words border-b border-transparent bg-transparent text-sm leading-5 text-slate-600 outline-none focus:border-[var(--card-preview-accent)]"
+            className="mt-1 min-h-9 w-full break-words border-b border-transparent bg-transparent text-base leading-5 text-slate-600 outline-none focus:border-[var(--card-preview-accent)]"
           />
         ) : (
           <p className="mt-2 break-words text-sm leading-5 text-slate-600">
@@ -159,7 +159,7 @@ export default function VisitingCardFace({
                           const location = locations.find((item) => item.id === event.target.value);
                           if (location) onLocationChange(location);
                         }}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[var(--card-preview-accent)]"
+                        className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 outline-none focus:border-[var(--card-preview-accent)]"
                       >
                         <option value="">Select a location</option>
                         {locations.map((location) => (
@@ -172,7 +172,7 @@ export default function VisitingCardFace({
                       value={value}
                       onChange={(event) => onFieldChange(field, event.target.value)}
                       rows={3}
-                      className="w-full resize-y break-words border-b border-transparent bg-transparent pt-0.5 text-sm leading-[1.4] text-slate-800 outline-none focus:border-[var(--card-preview-accent)]"
+                      className="min-h-16 w-full resize-y break-words border-b border-transparent bg-transparent pt-0.5 text-base leading-[1.4] text-slate-800 outline-none focus:border-[var(--card-preview-accent)]"
                     />
                   </div>
                 ) : (
@@ -186,7 +186,7 @@ export default function VisitingCardFace({
                           : value
                     }
                     onChange={(event) => onFieldChange(field, event.target.value)}
-                    className="min-w-0 flex-1 break-words border-b border-transparent bg-transparent pt-0.5 text-sm leading-[1.4] text-slate-800 outline-none focus:border-[var(--card-preview-accent)]"
+                    className="min-h-11 min-w-0 flex-1 break-words border-b border-transparent bg-transparent pt-0.5 text-base leading-[1.4] text-slate-800 outline-none focus:border-[var(--card-preview-accent)]"
                   />
                 )
               ) : (

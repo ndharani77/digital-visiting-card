@@ -236,7 +236,8 @@
         }
       ],
       "locationsInitialized": true,
-      "locationsVersion": 1
+      "locationsVersion": 1,
+      "dashboardMode": "light"
     },
     {
       "id": "79d10118-5dd3-4b69-af6e-9515a8b482f8",
@@ -326,7 +327,8 @@
       "branchEnabled": false,
       "locations": [],
       "locationsInitialized": true,
-      "locationsVersion": 1
+      "locationsVersion": 1,
+      "dashboardMode": "light"
     }
   ],
   "publicCardFormIds": {
@@ -396,7 +398,7 @@
           "cards": true,
           "company": true,
           "account": true,
-          "lastReadAt": "2026-12-07T05:08:58.128Z"
+          "lastReadAt": "2026-12-08T04:54:05.717Z"
         }
       }
     },

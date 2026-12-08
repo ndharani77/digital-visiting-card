@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
-import { Building2, Crop, Globe, ImagePlus, Save } from "lucide-react";
+import { Building2, Crop, Globe, ImagePlus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
 import CompanyPreviewDetailsEditor from "@/components/CompanyPreviewDetailsEditor";
 import { DEFAULT_COMPANY, DEFAULT_COMPANY_LOGO, DEFAULT_WEBSITE } from "@/lib/card-defaults";
@@ -76,6 +76,7 @@ export default function CompanyPage() {
   const [newLocationId, setNewLocationId] = useState("");
   const newLocationNameRef = useRef<HTMLInputElement>(null);
   const [showAllLocations, setShowAllLocations] = useState(false);
+  const [editingLocationId, setEditingLocationId] = useState("");
 
   useEffect(() => {
     setActiveSection(new URLSearchParams(window.location.search).get("tab") === "preview" ? "preview" : "profile");
@@ -137,6 +138,14 @@ export default function CompanyPage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const incompleteLocation = settings.locations.find((location) =>
+      !location.name.trim() || !location.officeLocation.trim()
+    );
+    if (incompleteLocation) {
+      setError("Enter a name and office location for every location before saving.");
+      setMessage("");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
@@ -171,13 +180,15 @@ export default function CompanyPage() {
     const id = `location-${Date.now()}-${locationIdSequence.current++}`;
     setSettings((current) => ({
       ...current,
-      locations: [{ id, name: "", officeLocation: "" }, ...current.locations],
+      locations: [...current.locations, { id, name: "", officeLocation: "" }],
     }));
+    setEditingLocationId(id);
     setNewLocationId(id);
     setShowAllLocations(true);
   }
 
   function removeLocation(id: string) {
+    if (editingLocationId === id) setEditingLocationId("");
     setSettings((current) => ({
       ...current,
       locations: current.locations.filter((location) => location.id !== id),
@@ -198,7 +209,7 @@ export default function CompanyPage() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 p-5 md:p-8 xl:p-10">
-        <div className={`mx-auto w-full ${activeSection === "preview" ? "max-w-5xl" : "max-w-3xl"}`}>
+        <div className="mx-auto w-full max-w-[1440px]">
           <header className="mb-7">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Brand settings</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Company settings</h1>
@@ -261,56 +272,90 @@ export default function CompanyPage() {
                     <h2 id="company-locations-heading" className="text-sm font-semibold text-slate-800">Locations</h2>
                     <p className="mt-1 text-xs text-slate-500">Add office locations for selection when creating a card.</p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={!loaded || saving}
-                    onClick={addLocation}
-                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
-                  >
-                    Add location
-                  </button>
                 </div>
                 {settings.locations.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500">No locations added yet.</p>
-                ) : visibleLocations.map((location, index) => (
-                  <div key={location.id} className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end">
-                    <label className="text-sm font-medium text-slate-700">
-                      Location name
-                      <input
-                        ref={location.id === newLocationId ? newLocationNameRef : undefined}
-                        required
-                        maxLength={100}
-                        value={location.name}
-                        onChange={(event) => updateLocation(location.id, "name", event.target.value)}
-                        disabled={!loaded || saving}
-                        className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"
-                        aria-label={`Location ${index + 1} name`}
-                      />
-                    </label>
-                    <label className="text-sm font-medium text-slate-700">
-                      Office location
-                      <textarea
-                        required
-                        maxLength={250}
-                        rows={3}
-                        value={location.officeLocation}
-                        onChange={(event) => updateLocation(location.id, "officeLocation", event.target.value)}
-                        disabled={!loaded || saving}
-                        className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"
-                        aria-label={`Location ${index + 1} office location`}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={!loaded || saving}
-                      onClick={() => removeLocation(location.id)}
-                      className="rounded-lg px-3 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                      aria-label={`Remove location ${index + 1}`}
-                    >
-                      Remove
-                    </button>
+                ) : (
+                  <div
+                    className="grid gap-4"
+                    style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" }}
+                  >
+                    {visibleLocations.map((location, index) => (
+                      <div key={location.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <h3 className="text-sm font-semibold text-slate-800">Location {index + 1}</h3>
+                          <div className="flex items-center gap-1">
+                            {editingLocationId === location.id && (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => setEditingLocationId("")}
+                                className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                                aria-label={`Finish editing location ${index + 1}`}
+                              >
+                                Done
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={!loaded || saving}
+                              onClick={() => removeLocation(location.id)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                              aria-label={`Remove location ${index + 1}`}
+                              title={`Remove location ${index + 1}`}
+                            >
+                              <Trash2 size={17} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        {editingLocationId === location.id ? (
+                          <div className="grid gap-3">
+                            <label className="text-sm font-medium text-slate-700">
+                              Location name
+                              <input
+                                ref={location.id === newLocationId ? newLocationNameRef : undefined}
+                                required
+                                maxLength={100}
+                                value={location.name}
+                                onChange={(event) => updateLocation(location.id, "name", event.target.value)}
+                                disabled={!loaded || saving}
+                                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"
+                                aria-label={`Location ${index + 1} name`}
+                              />
+                            </label>
+                            <label className="text-sm font-medium text-slate-700">
+                              Office location
+                              <textarea
+                                required
+                                maxLength={250}
+                                rows={3}
+                                value={location.officeLocation}
+                                onChange={(event) => updateLocation(location.id, "officeLocation", event.target.value)}
+                                disabled={!loaded || saving}
+                                className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"
+                                aria-label={`Location ${index + 1} office location`}
+                              />
+                            </label>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!loaded || saving}
+                            onClick={() => setEditingLocationId(location.id)}
+                            className="block w-full rounded-lg p-2 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed"
+                            aria-label={`Edit location ${index + 1}: ${location.name || "Unnamed location"}`}
+                          >
+                            <span className="block font-medium text-slate-800">{location.name || "Unnamed location"}</span>
+                            <span className="mt-1 block whitespace-pre-line break-words text-sm text-slate-500">
+                              {location.officeLocation || "Office location not provided"}
+                            </span>
+                            <span className="mt-2 block text-xs font-semibold text-blue-700">Click to edit</span>
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
                 {settings.locations.length > 3 && (
                   <button
                     type="button"
@@ -321,6 +366,16 @@ export default function CompanyPage() {
                     {showAllLocations ? "Show less" : `Show more (${settings.locations.length - 3})`}
                   </button>
                 )}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={!loaded || saving}
+                    onClick={addLocation}
+                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                  >
+                    Add location
+                  </button>
+                </div>
               </section>
 
               <label>

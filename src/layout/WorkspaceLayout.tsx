@@ -89,7 +89,13 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         authenticatedCardPath === pathname
       )));
 
-  if (!showWorkspace) return children;
+  if (!showWorkspace) {
+    return (
+      <WorkspaceLayoutContext.Provider value={true}>
+        {children}
+      </WorkspaceLayoutContext.Provider>
+    );
+  }
 
   return (
     <WorkspaceLayoutContext.Provider value={true}>
@@ -99,9 +105,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="min-w-0 flex-1">
           {(!publicCardRoute || isCardPreviewCanvas) && (
-            <WorkspaceHeader showDashboardLink={isCardPreviewCanvas
-              ? cardPreviewCanvas?.returnPath !== "/"
-              : pathname !== "/"} />
+            <WorkspaceHeader />
           )}
           <div className="workspace-route-content">{children}</div>
         </div>

@@ -114,7 +114,7 @@ export default function CompanyProfilePage() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 p-5 md:p-8 xl:p-10">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto w-full max-w-[1440px]">
           <Link href="/companies" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-700">
             <ArrowLeft size={16} />Back to companies
           </Link>

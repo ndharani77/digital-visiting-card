@@ -222,7 +222,7 @@ export default function BranchesPage() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 p-5 md:p-8 xl:p-10">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto w-full max-w-[1440px]">
           <header className="mb-8 flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Company branches</p>

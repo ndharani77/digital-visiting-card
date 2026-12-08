@@ -1,20 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Settings2 } from "lucide-react";
+import CompanyNotifications from "@/components/CompanyNotifications";
+import { isAppLocale, type AppLocale } from "@/lib/user-preferences";
 
-export default function WorkspaceHeader({ showDashboardLink }: { showDashboardLink: boolean }) {
+export default function WorkspaceHeader() {
+  const [locale, setLocale] = useState<AppLocale>("en");
+  const [settingsHref, setSettingsHref] = useState("/settings");
+
+  useEffect(() => {
+    let active = true;
+    async function loadHeaderSession() {
+      try {
+        const response = await fetch("/api/auth/session");
+        const session: unknown = await response.json();
+        if (!response.ok || !session || typeof session !== "object" || !("user" in session) ||
+            !session.user || typeof session.user !== "object") {
+          throw new Error("Unable to load workspace header account details.");
+        }
+        const user = session.user;
+        if (!active) return;
+        if ("locale" in user && isAppLocale(user.locale)) setLocale(user.locale);
+        const hasCompanyWorkspace = "role" in user && (
+          user.role === "COMPANY_ADMIN" ||
+          (user.role === "SUPER_ADMIN" && "activeCompanyId" in session && Boolean(session.activeCompanyId))
+        );
+        setSettingsHref(hasCompanyWorkspace ? "/settings" : "/change-password");
+      } catch (error) {
+        console.error("Unable to load workspace header account details.", error);
+      }
+    }
+
+    void loadHeaderSession();
+    return () => { active = false; };
+  }, []);
+
   return (
     <header className="sticky top-0 z-30 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 backdrop-blur md:flex md:px-8 xl:px-10">
-      {showDashboardLink ? (
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 transition-colors hover:text-blue-700">
-          <ArrowLeft size={16} aria-hidden="true" />
-          Back to dashboard
+      <p className="text-sm font-semibold tracking-tight text-slate-800">Digital Visiting Cards</p>
+      <div className="flex items-center gap-3">
+        <Link
+          href={settingsHref}
+          aria-label="Settings"
+          title="Settings"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50"
+        >
+          <Settings2 size={18} aria-hidden="true" />
         </Link>
-      ) : (
-        <p className="text-sm font-semibold tracking-tight text-slate-800">Digital Visiting Cards</p>
-      )}
-      <p className="hidden text-xs font-medium text-slate-500 sm:block">Workspace management</p>
+        <CompanyNotifications locale={locale} />
+        <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">A</span>
+          <span className="text-sm font-semibold text-slate-700">Admin</span>
+        </div>
+      </div>
     </header>
   );
 }

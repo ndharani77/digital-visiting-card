@@ -489,12 +489,12 @@ export default function CreateCardPage() {
   return (
     <div className={isCanvas || publicFormIdentifier ? "min-h-screen bg-slate-50" : "flex min-h-screen flex-col md:flex-row"}>
       {!isCanvas && routeModeResolved && !publicFormIdentifier && <Sidebar />}
-      <main className={isCanvas || publicFormIdentifier ? "min-w-0 p-4 sm:p-5" : "min-w-0 flex-1 p-5 md:p-8 xl:p-10"}>
-        <div className={`create-card-shell mx-auto w-full ${isCanvas || publicFormIdentifier ? "max-w-2xl" : "max-w-4xl"}`}>
+      <main className={isCanvas || publicFormIdentifier ? "min-w-0 p-3 sm:p-5" : "min-w-0 flex-1 p-5 md:p-8 xl:p-10"}>
+        <div className={`create-card-shell mx-auto w-full ${isCanvas || publicFormIdentifier ? "max-w-2xl" : "max-w-[1440px]"}`}>
           {publicFormIdentifier ? (
             <header className="mb-5">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Digital card form</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">{publicCardCreated ? "Your card is created!" : "Create your digital card"}</h1>
+              <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{publicCardCreated ? "Your card is created!" : "Create your digital card"}</h1>
               <p className="mt-2 text-sm text-slate-500">{publicCardCreated ? `Your card has been saved successfully in ${form.company}.` : `Fill in your details and review the card before confirming its creation in ${form.company}.`}</p>
             </header>
           ) : !isCanvas && routeModeResolved && <header className="mb-5">
@@ -502,7 +502,7 @@ export default function CreateCardPage() {
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">{editingId ? "Edit card details" : "Create a digital card"}</h1>
             <p className="mt-2 text-sm text-slate-500">{editingId ? "Update the contact details shown on this card." : "Enter contact details to create a digital card and QR code."}</p>
           </header>}
-          <form noValidate onSubmit={submit} className="create-card-form rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_12px_36px_rgba(15,23,42,0.06)] sm:p-6 md:p-8">
+          <form noValidate onSubmit={submit} className="create-card-form rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_12px_36px_rgba(15,23,42,0.06)] sm:p-6 md:p-8">
             {loadingCard && <p role="status" className="mb-5 rounded-lg bg-blue-50 p-3 text-sm text-blue-700">Loading card details...</p>}
             {publicFormIdentifier && publicCardCreated ? (
               <section aria-label="Created digital card">
