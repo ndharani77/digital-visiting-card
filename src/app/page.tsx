@@ -226,9 +226,9 @@ export default async function Dashboard() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
-      <main className="min-w-0 flex-1 p-5 md:p-8 xl:p-10">
+      <main className="dashboard-main min-w-0 flex-1 p-4 md:p-6 xl:p-8">
         <div className="mx-auto max-w-[1440px]">
-          <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <header className="mb-4 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{eyebrow}</p>
               <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">{title}</h1>
@@ -238,7 +238,7 @@ export default async function Dashboard() {
             </div>
           </header>
 
-          <section className="relative mb-7 rounded-[26px] bg-gradient-to-br from-[#10233f] via-[#123c70] to-[#146ac0] p-7 text-white shadow-xl shadow-blue-950/10 md:p-9">
+          <section className="relative mb-4 rounded-[26px] bg-gradient-to-br from-[#10233f] via-[#123c70] to-[#146ac0] p-5 text-white shadow-xl shadow-blue-950/10 md:p-7">
             <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full border border-white/10" />
             <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-16 h-64 w-64 rounded-full border border-white/10" />
             <div className="relative flex flex-wrap items-center justify-between gap-8">
@@ -246,9 +246,9 @@ export default async function Dashboard() {
                 <span className="inline-flex max-w-full items-center truncate rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-100">
                   {heroContext}
                 </span>
-                <h2 className="mt-5 text-3xl font-bold leading-tight tracking-tight md:text-4xl">{headline}</h2>
-                <p className="mt-3 max-w-xl text-sm leading-6 text-blue-100 md:text-base">{description}</p>
-                <div className="mt-6 flex flex-wrap gap-3">
+                <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight md:text-4xl">{headline}</h2>
+                <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100 md:text-base">{description}</p>
+                <div className="mt-4 flex flex-wrap gap-3">
                   {actions.map(({ href, label, icon: Icon, primary }) => (
                     href.startsWith("/create-card") ? (
                       <CreateCardDrawerButton
@@ -294,7 +294,7 @@ export default async function Dashboard() {
             </div>
           </section>
 
-          <section aria-label="Workspace summary" className={`mb-8 grid gap-3 sm:grid-cols-2 ${metrics.length === 3 ? "xl:grid-cols-3" : metrics.length === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
+          <section aria-label="Workspace summary" className={`mb-4 grid gap-3 sm:grid-cols-2 ${metrics.length === 3 ? "xl:grid-cols-3" : metrics.length === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
             {metrics.map(({ label, value, detail, icon: Icon, tone, href }) => {
               const content = (
                 <>

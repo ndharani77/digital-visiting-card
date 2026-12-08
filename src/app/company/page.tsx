@@ -342,7 +342,7 @@ export default function CompanyPage() {
                             type="button"
                             disabled={!loaded || saving}
                             onClick={() => setEditingLocationId(location.id)}
-                            className="block w-full rounded-lg p-2 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed"
+                            className="editable-location-trigger block w-full rounded-lg p-2 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed"
                             aria-label={`Edit location ${index + 1}: ${location.name || "Unnamed location"}`}
                           >
                             <span className="block font-medium text-slate-800">{location.name || "Unnamed location"}</span>

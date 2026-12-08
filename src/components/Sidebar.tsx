@@ -78,6 +78,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [locale, setLocale] = useState<AppLocale>(DEFAULT_USER_PREFERENCES.locale);
   const [companyBrand, setCompanyBrand] = useState<CompanyBrand | null>(null);
+  const [companyBrandLoaded, setCompanyBrandLoaded] = useState(false);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [activeCompanyId, setActiveCompanyId] = useState<string | null>(null);
   const [switchingCompany, setSwitchingCompany] = useState(false);
@@ -89,6 +90,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     function handleBrandingUpdate(event: Event) {
       if (event instanceof CustomEvent && isCompanyBrand(event.detail)) {
         setCompanyBrand(event.detail);
+        setCompanyBrandLoaded(true);
       }
     }
     window.addEventListener("company-branding-updated", handleBrandingUpdate);
@@ -137,6 +139,8 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         }
       } catch (error) {
         if (!cancelled) setAccountError(error instanceof Error ? error.message : "Unable to load the current account.");
+      } finally {
+        if (!cancelled) setCompanyBrandLoaded(true);
       }
     }
     void loadWorkspace();
@@ -200,12 +204,12 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     companyBrand.logoData === DEFAULT_COMPANY_LOGO ||
     companyBrand.logoData === "/brihaspathi-brand.png" ||
     companyBrand.logoData === "/brihaspathi-brand-cropped.jpg";
-  const companyLogo = companyBrand?.logoData && !useSuppliedDefaultLogo ? (
+  const companyLogo = !companyBrandLoaded ? null : companyBrand?.logoData && !useSuppliedDefaultLogo ? (
     <Image
       src={companyBrand.logoData}
       alt={`${companyBrand.name} logo`}
-      width={44}
-      height={44}
+      width={220}
+      height={56}
       unoptimized
       className="h-full w-full object-contain object-left"
     />
@@ -291,9 +295,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     <>
       <header className="fixed inset-x-0 top-0 z-40 flex h-[68px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur md:hidden">
         <Link href="/" className="flex min-w-0 items-center gap-3">
-          <span className={`flex h-12 w-[180px] shrink-0 items-center justify-start overflow-hidden rounded-xl border border-slate-200 bg-white px-2 py-1 ${
-            useSuppliedDefaultLogo || companyBrand?.logoData ? "overflow-hidden" : "rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm shadow-blue-700/20"
-          }`}>
+          <span className="flex h-12 w-[180px] shrink-0 items-center justify-start overflow-hidden rounded-xl border border-slate-200 bg-white px-2 py-1">
             {companyLogo}
           </span>
         </Link>
@@ -344,28 +346,8 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
 
       <aside className={`${persistent ? "fixed inset-y-0 left-0 z-50" : "sticky top-0"} hidden h-screen w-[264px] shrink-0 flex-col overflow-y-auto bg-white px-4 py-6 text-slate-800 shadow-sm md:flex`}>
         <Link href="/" className="mb-6 flex min-w-0 items-center rounded-xl border border-slate-200 bg-white p-2">
-          <span className={`flex h-14 w-full items-center justify-start overflow-hidden rounded-lg ${
-            useSuppliedDefaultLogo || companyBrand?.logoData ? "overflow-hidden" : "rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-lg shadow-blue-950/30"
-          }`}>
-            {companyBrand?.logoData && !useSuppliedDefaultLogo ? (
-              <Image
-                src={companyBrand.logoData}
-                alt={`${companyBrand.name} logo`}
-                width={44}
-                height={44}
-                unoptimized
-                className="h-full w-full object-contain object-left"
-              />
-            ) : (
-              <Image
-                src="/brihaspathi-brand-cropped.jpg"
-                alt="Brihaspathi Technologies logo"
-                width={220}
-                height={56}
-                unoptimized
-                className="h-full w-full object-contain object-left"
-              />
-            )}
+          <span className="flex h-14 w-full items-center justify-start overflow-hidden rounded-lg">
+            {companyLogo}
           </span>
         </Link>
         {companyControl()}

@@ -88,6 +88,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         !previewOnlyCardRoute &&
         authenticatedCardPath === pathname
       )));
+  const showWorkspaceHeader = !publicCardRoute || isCardPreviewCanvas;
 
   if (!showWorkspace) {
     return (
@@ -104,10 +105,10 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <Sidebar persistent />
         </div>
         <div className="min-w-0 flex-1">
-          {(!publicCardRoute || isCardPreviewCanvas) && (
-            <WorkspaceHeader />
-          )}
-          <div className="workspace-route-content">{children}</div>
+          {showWorkspaceHeader && <WorkspaceHeader />}
+          <div className={`workspace-route-content${showWorkspaceHeader ? " workspace-route-content-with-header" : ""}`}>
+            {children}
+          </div>
         </div>
       </div>
     </WorkspaceLayoutContext.Provider>

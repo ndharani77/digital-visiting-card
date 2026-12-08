@@ -105,7 +105,7 @@ export default function DashboardCardSearch({
     : "Search by name, designation, company, email, or phone";
   return (
     <>
-      <div className="dashboard-card-search mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.04]">
+      <div className="dashboard-card-search mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.04]">
         <section className="min-w-0 flex-1 basis-60">
           <label htmlFor="card-search" className="sr-only">Search visiting cards</label>
           <div className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 transition-colors focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10">
@@ -147,7 +147,7 @@ export default function DashboardCardSearch({
       </div>
 
       <section>
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-bold tracking-tight text-slate-950">{sectionTitle}</h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -186,7 +186,7 @@ export default function DashboardCardSearch({
             {noMatchingCardsMessage}
           </p>
         ) : (
-          <div className="dashboard-card-grid grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="dashboard-card-grid grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {matchingCards.map((card) => (
               <CardPreviewTile key={card.id} card={card} onSelect={setSelectedCard} role={role} />
             ))}

@@ -9,6 +9,7 @@ import { isAppLocale, type AppLocale } from "@/lib/user-preferences";
 export default function WorkspaceHeader() {
   const [locale, setLocale] = useState<AppLocale>("en");
   const [settingsHref, setSettingsHref] = useState("/settings");
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -37,9 +38,25 @@ export default function WorkspaceHeader() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const updateTime = () => setCurrentTime(new Date());
+    updateTime();
+    const intervalId = window.setInterval(updateTime, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 backdrop-blur md:flex md:px-8 xl:px-10">
-      <p className="text-sm font-semibold tracking-tight text-slate-800">Digital Visiting Cards</p>
+    <header className="fixed left-[264px] right-0 top-0 z-30 hidden h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 backdrop-blur md:flex md:px-8 xl:px-10">
+      <div className="flex items-center gap-4">
+        <p className="text-sm font-semibold uppercase tracking-tight text-slate-800">DIGITAL VISITING CARDS</p>
+        {currentTime && (
+          <time dateTime={currentTime.toISOString()} className="border-l border-slate-200 pl-4 text-xs font-medium text-slate-600">
+            <span>{currentTime.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>
+            <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+            <span>{currentTime.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span>
+          </time>
+        )}
+      </div>
       <div className="flex items-center gap-3">
         <Link
           href={settingsHref}
@@ -51,8 +68,8 @@ export default function WorkspaceHeader() {
         </Link>
         <CompanyNotifications locale={locale} />
         <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">A</span>
           <span className="text-sm font-semibold text-slate-700">Admin</span>
+          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">A</span>
         </div>
       </div>
     </header>

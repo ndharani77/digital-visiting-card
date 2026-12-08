@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { cache } from "react";
 import {
   DEFAULT_CARD_ACCENT,
   DEFAULT_CARD_BACKGROUND,
@@ -513,9 +514,9 @@ async function loadState(): Promise<JsonPlatformState> {
   return migrated;
 }
 
-export async function readJsonPlatform(): Promise<JsonPlatformState> {
-  return withJsonLock(loadState);
-}
+export const readJsonPlatform = cache(async (): Promise<JsonPlatformState> =>
+  withJsonLock(loadState)
+);
 
 export async function updateJsonPlatform<T>(
   update: (state: JsonPlatformState) => T | Promise<T>
