@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ellipsis, Pencil, Power, Trash2 } from "lucide-react";
+import { Ellipsis, Power, QrCode, Trash2 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 
 export default function CardActions({
   cardId,
   cardName,
   isActive,
+  qrViewerPath,
   role = "COMPANY_ADMIN",
 }: {
   cardId: string;
   cardName: string;
   isActive: boolean;
+  qrViewerPath: string;
   role?: UserRole;
 }) {
   const router = useRouter();
@@ -83,20 +84,23 @@ export default function CardActions({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => { setOpen((current) => !current); setError(""); }}
-        className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        title={`Actions for ${cardName}`}
+        className="rounded-full border border-slate-200 bg-white/95 p-1.5 text-slate-500 shadow-sm hover:bg-slate-100 hover:text-slate-900"
       >
         <Ellipsis size={20} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-          <Link
+        <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 min-w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          <a
             role="menuitem"
-            href={`/create-card?id=${encodeURIComponent(cardId)}`}
+            href={qrViewerPath}
+            target="_blank"
+            rel="noopener noreferrer"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
           >
-            <Pencil size={16} /> Edit card
-          </Link>
+            <QrCode size={16} aria-hidden="true" />QR code
+          </a>
           <button
             type="button"
             role="menuitem"
@@ -104,7 +108,7 @@ export default function CardActions({
             onClick={() => { void toggleActive(); }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
-            <Power size={16} /> {updatingStatus ? "Updating..." : isActive ? "Inactive" : "Activate card"}
+            <Power size={16} /> {updatingStatus ? "Updating..." : isActive ? "Deactivate card" : "Activate card"}
           </button>
           {role !== "EMPLOYEE" && (
             <button

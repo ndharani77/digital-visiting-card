@@ -4,9 +4,10 @@ import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent
 import Link from "next/link";
 import Image from "next/image";
 import { Building2, Globe, Mail, MapPin, Phone, UserRound, Linkedin, Save, Share2 } from "lucide-react";
-import { getCountries, getCountryCallingCode } from "libphonenumber-js";
 import Sidebar from "@/components/Sidebar";
+import CountryCallingCodePicker from "@/components/CountryCallingCodePicker";
 import { validateCardField, validateCardFields, type CardField, type CardFieldErrors } from "@/lib/card-validation";
+import { countryCodes, countryFlag, splitInternationalPhoneNumber } from "@/lib/country-calling-codes";
 import VisitingCardFace from "@/components/VisitingCardFace";
 import {
   DEFAULT_CARD_ACCENT,
@@ -17,17 +18,9 @@ import {
 } from "@/lib/card-defaults";
 import type { CompanyLocation } from "@/lib/company-settings";
 
-const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
-const countryCodes = getCountries()
-  .map((iso) => ({
-    country: countryNames.of(iso) || iso,
-    iso,
-    code: `+${getCountryCallingCode(iso)}`,
-  }))
-  .sort((left, right) => left.country.localeCompare(right.country));
-
 const initialForm = {
-  fullName: "", designation: "", company: DEFAULT_COMPANY, countryCode: "+91", mobile: "", email: "",
+  fullName: "", designation: "", company: DEFAULT_COMPANY, countryCode: "+91", mobile: "",
+  whatsappCountryCode: "+91", whatsappMobile: "", whatsappNumber: "", email: "",
   address: "", website: DEFAULT_WEBSITE, linkedin: "", linkedinName: "", logoData: DEFAULT_COMPANY_LOGO, branchId: "",
   backgroundColor: DEFAULT_CARD_BACKGROUND, accentColor: DEFAULT_CARD_ACCENT,
 };
@@ -81,6 +74,8 @@ export default function CreateCardPage() {
   const [publicFormIdentifier, setPublicFormIdentifier] = useState("");
   const [showPublicPreview, setShowPublicPreview] = useState(false);
   const [publicCardCreated, setPublicCardCreated] = useState(false);
+  const [createdCardId, setCreatedCardId] = useState("");
+  const [correctionsSaved, setCorrectionsSaved] = useState(false);
   const [canGenerateFormLink, setCanGenerateFormLink] = useState(false);
   const [publicFormLink, setPublicFormLink] = useState("");
   const [creatingPublicFormLink, setCreatingPublicFormLink] = useState(false);
@@ -103,10 +98,6 @@ export default function CreateCardPage() {
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
   }, [countryPickerOpen]);
-
-  function countryFlag(iso: string) {
-    return String.fromCodePoint(...[...iso].map((letter) => letter.charCodeAt(0) + 127397));
-  }
 
   useEffect(() => {
     async function loadForm() {
@@ -180,6 +171,8 @@ export default function CreateCardPage() {
         if (!cardResponse) throw new Error("Unable to load card.");
         const result = await cardResponse.json();
         if (!cardResponse.ok) throw new Error(result.message || "Unable to load card.");
+        const whatsappNumber = typeof result.whatsappNumber === "string" ? result.whatsappNumber : "";
+        const whatsappPhone = splitInternationalPhoneNumber(whatsappNumber, result.countryCode || "+91");
         setForm({
           ...initialForm,
           fullName: result.fullName,
@@ -187,6 +180,9 @@ export default function CreateCardPage() {
           company: settings.companyName,
           countryCode: result.countryCode || "+91",
           mobile: result.mobile,
+          whatsappCountryCode: whatsappPhone.countryCode,
+          whatsappMobile: whatsappPhone.mobile,
+          whatsappNumber,
           email: result.email,
           address: result.address || "",
           website: settings.website,
@@ -215,11 +211,26 @@ export default function CreateCardPage() {
     if (field === "fullName") {
       value = value.replace(/[^\p{L}\p{M} ]/gu, "");
     }
-    if (field === "mobile") {
+    if (field === "mobile" || field === "whatsappMobile") {
       value = value.replace(/\D/g, "").slice(0, 15);
     }
+    if (field === "whatsappCountryCode") {
+      value = value.replace(/[^\d+]/g, "").slice(0, 4);
+    }
     if (field === "address" && !publicFormIdentifier) setSelectedLocationId("");
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => {
+      const next = { ...current, [field]: value };
+      if (field === "countryCode" && !current.whatsappMobile) {
+        next.whatsappCountryCode = value;
+      }
+      if (field === "countryCode" || field === "whatsappCountryCode" || field === "whatsappMobile") {
+        next.whatsappNumber = next.whatsappMobile ? `${next.whatsappCountryCode}${next.whatsappMobile}` : "";
+      }
+      return next;
+    });
+    if (field === "countryCode" || field === "whatsappCountryCode" || field === "whatsappMobile") {
+      setFieldErrors((current) => ({ ...current, whatsappNumber: undefined }));
+    }
     if (field !== "branchId" && field in fieldErrors) {
       setFieldErrors((current) => ({
         ...current,
@@ -262,6 +273,47 @@ export default function CreateCardPage() {
     }
   }
 
+  async function savePublicCardCorrections() {
+    if (!publicFormIdentifier || !createdCardId) return;
+    setLoading(true);
+    setError("");
+    const validationErrors = validateCardFields(form);
+    if (!locations.some((location) => location.id === selectedLocationId)) {
+      validationErrors.address = "Select a location.";
+    }
+    setFieldErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const response = await fetch(`/api/public/card-form/${encodeURIComponent(publicFormIdentifier)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cardId: createdCardId,
+          fullName: form.fullName,
+          designation: form.designation,
+          countryCode: form.countryCode,
+          mobile: form.mobile,
+          whatsappNumber: form.whatsappNumber,
+          email: form.email,
+          address: form.address,
+          linkedin: form.linkedin,
+          locationId: selectedLocationId,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Unable to save card corrections.");
+      setError("");
+      setCorrectionsSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save card corrections.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -287,6 +339,7 @@ export default function CreateCardPage() {
             designation: form.designation,
             countryCode: form.countryCode,
             mobile: form.mobile,
+            whatsappNumber: form.whatsappNumber,
             email: form.email,
             address: form.address,
             linkedin: form.linkedin,
@@ -304,9 +357,39 @@ export default function CreateCardPage() {
         }
       );
       const result = await response.json();
+      if (publicFormIdentifier && response.status === 409 && result?.duplicateCard) {
+        const card = result.duplicateCard;
+        const whatsappNumber = typeof card.whatsappNumber === "string" ? card.whatsappNumber : "";
+        const whatsappPhone = splitInternationalPhoneNumber(whatsappNumber, card.countryCode || "+91");
+        setCreatedCardId(card.id);
+        setForm((current) => ({
+          ...current,
+          fullName: card.fullName || current.fullName,
+          designation: card.designation || current.designation,
+          countryCode: card.countryCode || current.countryCode,
+          mobile: card.mobile || current.mobile,
+          whatsappCountryCode: whatsappPhone.countryCode,
+          whatsappMobile: whatsappPhone.mobile,
+          whatsappNumber,
+          email: card.email || current.email,
+          address: card.address || current.address,
+          linkedin: card.linkedin || current.linkedin,
+          linkedinName: card.linkedinName || "",
+          logoData: card.logoData || current.logoData,
+        }));
+        setSelectedLocationId(
+          locations.find((location) => location.officeLocation === card.address)?.id || ""
+        );
+        setPublicCardCreated(true);
+        setLoading(false);
+        setError("");
+        setCorrectionsSaved(false);
+        return;
+      }
       if (!response.ok) throw new Error(result.message || "Unable to create card.");
       if (publicFormIdentifier) {
         if (!result || typeof result.id !== "string") throw new Error("Created card response is invalid.");
+        setCreatedCardId(result.id);
         setPublicCardCreated(true);
         setLoading(false);
         return;
@@ -390,11 +473,12 @@ export default function CreateCardPage() {
     }
   }
 
-  const fields: { key: CardField; label: string; placeholder: string; icon: typeof UserRound; required?: boolean; type?: string; maxLength?: number }[] = [
+  const fields: { key: CardField; label: string; placeholder: string; icon: typeof UserRound; required?: boolean; type?: string; maxLength?: number; helper?: string }[] = [
     { key: "fullName", label: "Full name", placeholder: "Full Name", icon: UserRound, required: true, maxLength: 100 },
     { key: "designation", label: "Designation", placeholder: "e.g. Software Developer", icon: Building2, required: true, maxLength: 100 },
     { key: "company", label: "Company name", placeholder: "e.g. ABC Technologies", icon: Building2, required: true, maxLength: 100 },
     { key: "mobile", label: "Phone number", placeholder: "Phone number", icon: Phone, required: true, type: "tel", maxLength: 15 },
+    { key: "whatsappNumber", label: "WhatsApp number (optional)", placeholder: "Enter number", icon: Phone, type: "tel", maxLength: 30, helper: "Leave blank to use the phone number." },
     { key: "email", label: "Email address", placeholder: "e.g. name@gmail.com", icon: Mail, required: true, type: "email", maxLength: 254 },
     { key: "address", label: "Office address", placeholder: "Enter office address", icon: MapPin, maxLength: 250 },
     { key: "website", label: "Website", placeholder: "https://company.com", icon: Globe, type: "url", maxLength: 2048 },
@@ -429,6 +513,7 @@ export default function CreateCardPage() {
                     company={form.company}
                     countryCode={form.countryCode}
                     mobile={form.mobile}
+                    whatsappNumber={form.whatsappNumber}
                     email={form.email}
                     address={form.address}
                     website={form.website}
@@ -436,13 +521,44 @@ export default function CreateCardPage() {
                     linkedinName=""
                     logoData={form.logoData}
                     accentColor={form.accentColor}
+                    showWhatsAppEditor={false}
+                    locations={locations}
+                    selectedLocationId={selectedLocationId}
+                    onLocationChange={(location) => {
+                      setSelectedLocationId(location.id);
+                      setForm((current) => ({ ...current, address: location.officeLocation }));
+                      setFieldErrors((current) => ({ ...current, address: undefined }));
+                    }}
+                    onFieldChange={(field, value) => {
+                      if (field === "mobile") {
+                        const mobile = value.replace(/^\+\d+\s*/, "").replace(/\D/g, "").slice(0, 15);
+                        update("mobile", mobile);
+                        return;
+                      }
+                      if (field === "address") {
+                        setSelectedLocationId("");
+                      }
+                      update(field, value);
+                    }}
                   />
+                  {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+                  {correctionsSaved && <p role="status" className="mt-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Card corrections saved successfully.</p>}
+                  <div className="mt-6 flex justify-end">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void savePublicCardCorrections()}
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Save size={17} />{loading ? "Saving..." : "Save corrections"}
+                    </button>
+                  </div>
                 </div>
               </section>
             ) : publicFormIdentifier && showPublicPreview ? (
               <section aria-labelledby="public-card-review-heading">
                 <h2 id="public-card-review-heading" className="text-lg font-bold text-slate-900">Review your card</h2>
-                <p className="mt-1 text-sm text-slate-500">Check your details. Choose Edit details to make corrections before creating your card.</p>
+                <p className="mt-1 text-sm text-slate-500">Click any detail on the card to edit it before confirming creation.</p>
                 <div className="mx-auto mt-6 w-full max-w-[430px]">
                   <VisitingCardFace
                     fullName={form.fullName}
@@ -450,6 +566,7 @@ export default function CreateCardPage() {
                     company={form.company}
                     countryCode={form.countryCode}
                     mobile={form.mobile}
+                    whatsappNumber={form.whatsappNumber}
                     email={form.email}
                     address={form.address}
                     website={form.website}
@@ -457,18 +574,37 @@ export default function CreateCardPage() {
                     linkedinName=""
                     logoData={form.logoData}
                     accentColor={form.accentColor}
+                    locations={locations}
+                    selectedLocationId={selectedLocationId}
+                    onLocationChange={(location) => {
+                      setSelectedLocationId(location.id);
+                      setForm((current) => ({ ...current, address: location.officeLocation }));
+                      setFieldErrors((current) => ({ ...current, address: undefined }));
+                    }}
+                    onFieldChange={(field, value) => {
+                      if (field === "mobile") {
+                        const mobile = value.replace(/^\+\d+\s*/, "").replace(/\D/g, "").slice(0, 15);
+                        update("mobile", mobile);
+                        return;
+                      }
+                      if (field === "whatsappNumber") {
+                        const normalized = value.trim().replace(/[\s().-]/g, "");
+                        const phone = splitInternationalPhoneNumber(normalized, form.whatsappCountryCode);
+                        setForm((current) => ({
+                          ...current,
+                          whatsappCountryCode: phone.countryCode,
+                          whatsappMobile: phone.mobile,
+                          whatsappNumber: normalized,
+                        }));
+                        setFieldErrors((current) => ({ ...current, whatsappNumber: undefined }));
+                        return;
+                      }
+                      update(field, value);
+                    }}
                   />
                 </div>
                 {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-                <div className="mt-8 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-6">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => { setShowPublicPreview(false); setError(""); }}
-                    className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    Edit details
-                  </button>
+                <div className="mt-8 flex flex-wrap justify-end border-t border-slate-100 pt-6">
                   <button
                     type="submit"
                     disabled={loading || !companySettingsLoaded}
@@ -613,6 +749,52 @@ export default function CreateCardPage() {
                   );
                 }
 
+                if (field.key === "whatsappNumber") {
+                  const selectedWhatsAppCountry = countryCodes.find(({ code }) => code === form.whatsappCountryCode);
+                  const isCustomWhatsAppCountryCode = !selectedWhatsAppCountry;
+                  return (
+                    <div key="whatsapp-fields">
+                      <label htmlFor="whatsapp-mobile" className="mb-2 block text-sm font-semibold text-slate-700">{field.label}</label>
+                      <div className={`flex min-w-0 items-center rounded-xl border bg-slate-50 ${fieldErrors.whatsappNumber ? "border-red-500" : "border-slate-200"} focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10`}>
+                        <CountryCallingCodePicker
+                          label="WhatsApp"
+                          value={form.whatsappCountryCode}
+                          onChange={(value) => update("whatsappCountryCode", value)}
+                        />
+                        {isCustomWhatsAppCountryCode && (
+                          <input
+                            aria-label="Custom WhatsApp country calling code"
+                            aria-invalid={Boolean(fieldErrors.whatsappNumber)}
+                            inputMode="tel"
+                            maxLength={4}
+                            value={form.whatsappCountryCode}
+                            onChange={(event) => update("whatsappCountryCode", event.target.value)}
+                            onBlur={() => setFieldErrors((current) => ({ ...current, whatsappNumber: validateCardField("whatsappNumber", form.whatsappNumber) }))}
+                            placeholder="+358"
+                            className="h-11 w-[84px] shrink-0 border-r border-slate-200 bg-transparent px-2 text-sm outline-none focus:outline-none"
+                          />
+                        )}
+                        <input
+                          id="whatsapp-mobile"
+                          aria-invalid={Boolean(fieldErrors.whatsappNumber)}
+                          aria-describedby={fieldErrors.whatsappNumber ? "whatsappNumber-error" : "whatsappNumber-help"}
+                          className="h-11 min-w-0 w-full rounded-r-xl bg-transparent px-3 text-sm outline-none placeholder:text-slate-400 focus:outline-none"
+                          type="tel"
+                          inputMode="tel"
+                          maxLength={15}
+                          value={form.whatsappMobile}
+                          onChange={(event) => update("whatsappMobile", event.target.value)}
+                          onBlur={() => setFieldErrors((current) => ({ ...current, whatsappNumber: validateCardField("whatsappNumber", form.whatsappNumber) }))}
+                          placeholder={field.placeholder}
+                        />
+                      </div>
+                      {fieldErrors.whatsappNumber
+                        ? <span id="whatsappNumber-error" className="mt-1 block text-xs text-red-600">{fieldErrors.whatsappNumber}</span>
+                        : <span id="whatsappNumber-help" className="mt-1 block text-xs leading-5 text-slate-500">{field.helper}</span>}
+                    </div>
+                  );
+                }
+
                 const Icon = field.icon;
                 const fieldError = fieldErrors[field.key];
                 const locationSelected = locations.some((location) => location.id === selectedLocationId);
@@ -692,6 +874,7 @@ export default function CreateCardPage() {
                     />
                   </div>
                   {fieldError && <span id={`${field.key}-error`} className="mt-1 block text-xs text-red-600">{fieldError}</span>}
+                  {field.helper && <span className="mt-1 block text-xs leading-5 text-slate-500">{field.helper}</span>}
                 </label>;
               })}
             </div>

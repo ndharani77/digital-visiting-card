@@ -12,7 +12,36 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const publicCardRoute = /^\/card\/[^/]+\/?$/.test(pathname);
   const publicCardFormRoute = /^\/f\/[^/]+\/?$/.test(pathname);
   const [authenticatedCardPath, setAuthenticatedCardPath] = useState<string | null>(null);
+  const [cardRouteMode, setCardRouteMode] = useState<{ pathname: string; previewOnly: boolean } | null>(null);
   const [cardFormMode, setCardFormMode] = useState<{ pathname: string; canvas: boolean } | null>(null);
+  const [cardPreviewCanvas, setCardPreviewCanvas] = useState<{ pathname: string; returnPath: string } | null>(null);
+
+  useEffect(() => {
+    setCardRouteMode({
+      pathname,
+      previewOnly: publicCardRoute && new URLSearchParams(window.location.search).get("source") === "preview",
+    });
+  }, [pathname, publicCardRoute]);
+
+  useEffect(() => {
+    function syncCardPreviewCanvas() {
+      const state = window.history.state;
+      const returnPath = state && typeof state === "object" &&
+        "cardPreviewDrawer" in state && typeof state.cardPreviewDrawer === "string" &&
+        "cardPreviewReturnPath" in state && typeof state.cardPreviewReturnPath === "string"
+        ? state.cardPreviewReturnPath
+        : null;
+      setCardPreviewCanvas(returnPath && publicCardRoute ? { pathname, returnPath } : null);
+    }
+
+    syncCardPreviewCanvas();
+    window.addEventListener("popstate", syncCardPreviewCanvas);
+    window.addEventListener("card-preview-canvas-change", syncCardPreviewCanvas);
+    return () => {
+      window.removeEventListener("popstate", syncCardPreviewCanvas);
+      window.removeEventListener("card-preview-canvas-change", syncCardPreviewCanvas);
+    };
+  }, [pathname, publicCardRoute]);
 
   useEffect(() => {
     setCardFormMode({
@@ -22,8 +51,14 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     });
   }, [pathname]);
 
+  const cardRouteModeResolved = !publicCardRoute || cardRouteMode?.pathname === pathname;
+  const previewOnlyCardRoute = publicCardRoute &&
+    cardRouteMode?.pathname === pathname &&
+    cardRouteMode.previewOnly;
+  const isCardPreviewCanvas = publicCardRoute && cardPreviewCanvas?.pathname === pathname;
+
   useEffect(() => {
-    if (!publicCardRoute) return;
+    if (!publicCardRoute || !cardRouteModeResolved || previewOnlyCardRoute) return;
     let cancelled = false;
 
     async function checkCardPreviewSession() {
@@ -41,13 +76,18 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [pathname, publicCardRoute]);
+  }, [pathname, publicCardRoute, cardRouteModeResolved, previewOnlyCardRoute]);
 
   const isCardFormRoute = pathname === "/create-card";
   const cardFormModeResolved = !isCardFormRoute || cardFormMode?.pathname === pathname;
   const canvasCardForm = cardFormMode?.pathname === pathname && cardFormMode.canvas;
-  const showWorkspace = pathname !== "/login" && !publicCardFormRoute && cardFormModeResolved && !canvasCardForm &&
-    (!publicCardRoute || authenticatedCardPath === pathname);
+  const showWorkspace = isCardPreviewCanvas ||
+    (pathname !== "/login" && !publicCardFormRoute && cardFormModeResolved && !canvasCardForm &&
+      (!publicCardRoute || (
+        cardRouteModeResolved &&
+        !previewOnlyCardRoute &&
+        authenticatedCardPath === pathname
+      )));
 
   if (!showWorkspace) return children;
 
@@ -58,7 +98,11 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
           <Sidebar persistent />
         </div>
         <div className="min-w-0 flex-1">
-          {!publicCardRoute && <WorkspaceHeader showDashboardLink={pathname !== "/"} />}
+          {(!publicCardRoute || isCardPreviewCanvas) && (
+            <WorkspaceHeader showDashboardLink={isCardPreviewCanvas
+              ? cardPreviewCanvas?.returnPath !== "/"
+              : pathname !== "/"} />
+          )}
           <div className="workspace-route-content">{children}</div>
         </div>
       </div>

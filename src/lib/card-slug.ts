@@ -29,6 +29,11 @@ export function getCardQrPath(card: Pick<VisitingCard, "id" | "publicSlug" | "fu
   return `/card/${encodeURIComponent(slug)}?source=qr`;
 }
 
+export function getCardPreviewPath(card: Pick<VisitingCard, "id" | "publicSlug" | "fullName" | "company">): string {
+  const slug = card.publicSlug || createCardSlug(card.fullName, card.company);
+  return `/card/${encodeURIComponent(slug)}?source=preview`;
+}
+
 export function getCardQrViewerPath(card: Pick<VisitingCard, "id" | "publicSlug" | "fullName" | "company">): string {
   const slug = card.publicSlug || createCardSlug(card.fullName, card.company);
   return `/card/${encodeURIComponent(slug)}/view`;

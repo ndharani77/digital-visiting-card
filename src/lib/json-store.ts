@@ -217,6 +217,7 @@ async function createInitialState(): Promise<JsonPlatformState> {
       company: company.name,
       countryCode: employee.countryCode,
       mobile: employee.mobile,
+      whatsappNumber: typeof card.whatsappNumber === "string" ? card.whatsappNumber : "",
       email: employee.email,
       address: employee.address,
       website: company.website,

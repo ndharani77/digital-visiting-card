@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authFailureResponse } from "@/lib/api-auth";
 import { requireUser } from "@/lib/auth";
-import { validateCardFields } from "@/lib/card-validation";
+import { normalizeWhatsAppNumber, validateCardFields } from "@/lib/card-validation";
 import { getCompanySettings, getCardsForUser, createCardForUser, listBranches, getCompany } from "@/lib/platform-store";
 import { DEFAULT_CARD_ACCENT, DEFAULT_CARD_BACKGROUND } from "@/lib/card-defaults";
 
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message, errors }, { status: 400 });
     }
 
-    const optionalText = (field: "address" | "linkedin" | "linkedinName") =>
+    const optionalText = (field: "address" | "linkedin" | "linkedinName" | "whatsappNumber") =>
       typeof data[field] === "string" ? data[field].trim() : "";
     const card = await createCardForUser(user, {
       fullName: String(data.fullName).trim(),
@@ -66,6 +66,7 @@ export async function POST(request: Request) {
       company: branch?.name ?? settings.companyName,
       countryCode: String(data.countryCode).trim(),
       mobile: String(data.mobile).trim(),
+      whatsappNumber: normalizeWhatsAppNumber(optionalText("whatsappNumber")),
       email: String(data.email).trim(),
       address: optionalText("address"),
       website: branch?.website || settings.website,

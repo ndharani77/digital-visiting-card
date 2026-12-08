@@ -1,15 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CreditCard, Search } from "lucide-react";
+import { ArrowRight, ChevronDown, Clock3, CreditCard, MapPin, Search } from "lucide-react";
 import CardPreviewDrawer from "@/components/CardPreviewDrawer";
 import CardPreviewTile from "@/components/CardPreviewTile";
 import CreateCardDrawerButton from "@/components/CreateCardDrawerButton";
 import type { VisitingCard } from "@/lib/types";
 import type { UserRole } from "@/lib/types";
-
-type CardFilter = "recent" | "all" | "active" | "inactive";
+import type { CompanyLocation } from "@/lib/company-settings";
 
 export default function DashboardCardSearch({
   cards,
@@ -17,57 +16,70 @@ export default function DashboardCardSearch({
   canCreateCard,
   scopeLabel,
   hasCompanySelected,
+  locations = [],
 }: {
   cards: VisitingCard[];
   role: UserRole;
   canCreateCard: boolean;
   scopeLabel: string;
   hasCompanySelected: boolean;
+  locations?: CompanyLocation[];
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<CardFilter>("recent");
+  const [locationFilter, setLocationFilter] = useState("all");
   const [selectedCard, setSelectedCard] = useState<VisitingCard | null>(null);
+
+  useEffect(() => {
+    function restorePreviewFromHistory() {
+      const state = window.history.state;
+      const cardId = state && typeof state === "object" && "cardPreviewDrawer" in state &&
+        typeof state.cardPreviewDrawer === "string"
+        ? state.cardPreviewDrawer
+        : null;
+      setSelectedCard(cardId ? cards.find((card) => card.id === cardId) ?? null : null);
+    }
+
+    window.addEventListener("popstate", restorePreviewFromHistory);
+    return () => window.removeEventListener("popstate", restorePreviewFromHistory);
+  }, [cards]);
+
   const normalizedQuery = query.trim().toLowerCase();
-  const activeCards = cards.filter((card) => card.isActive);
-  const inactiveCards = cards.filter((card) => !card.isActive);
-  const sourceCards = filter === "active"
-    ? activeCards
-    : filter === "inactive"
-      ? inactiveCards
-      : filter === "recent" && !normalizedQuery
-        ? cards.slice(0, 6)
-        : cards;
+  const locationOptions = [...locations];
+  const knownAddresses = new Set(locationOptions.map(({ officeLocation }) => officeLocation.trim().toLowerCase()));
+  for (const card of cards) {
+    const address = card.address.trim();
+    const normalizedAddress = address.toLowerCase();
+    if (address && !knownAddresses.has(normalizedAddress)) {
+      locationOptions.push({
+        id: `card-location-${locationOptions.length}`,
+        name: card.branchName || address,
+        officeLocation: address,
+      });
+      knownAddresses.add(normalizedAddress);
+    }
+  }
+  const locationCards = locationFilter === "all"
+    ? cards
+    : cards.filter((card) => card.address.trim().toLowerCase() === locationFilter);
+  const sourceCards = normalizedQuery ? locationCards : locationCards.slice(0, 6);
   const matchingCards = normalizedQuery
     ? sourceCards.filter((card) =>
-        [card.fullName, card.designation, card.company, card.email, card.mobile]
+        [card.fullName, card.designation, card.company, card.email, card.mobile, card.address]
           .some((value) => value.toLowerCase().includes(normalizedQuery))
       )
     : sourceCards;
   const sectionTitle = normalizedQuery
     ? "Search results"
-    : filter === "recent"
-      ? role === "EMPLOYEE"
-        ? "My card"
-        : role === "COMPANY_ADMIN"
-          ? "Company cards"
-          : scopeLabel === "All companies"
-            ? "Cards across companies"
-            : `${scopeLabel} cards`
-      : filter === "all"
-        ? "All cards"
-        : filter === "active"
-          ? "Active cards"
-          : "Inactive cards";
+    : locationFilter !== "all"
+      ? "Cards at selected location"
+    : role === "EMPLOYEE"
+      ? "My card"
+      : role === "COMPANY_ADMIN"
+        ? "Company cards"
+        : scopeLabel === "All companies"
+          ? "Cards across companies"
+          : `${scopeLabel} cards`;
   const countNoun = matchingCards.length === 1 ? "card" : "cards";
-  const resultLabel = normalizedQuery
-    ? `${matchingCards.length} ${matchingCards.length === 1 ? "result" : "results"}`
-    : filter === "recent"
-      ? `${matchingCards.length} recent ${countNoun}`
-      : filter === "active"
-        ? `${matchingCards.length} active ${countNoun}`
-        : filter === "inactive"
-          ? `${matchingCards.length} inactive ${countNoun}`
-          : `${matchingCards.length} ${countNoun}`;
   const emptyTitle = role === "EMPLOYEE"
     ? "No card assigned yet"
     : role === "SUPER_ADMIN" && !hasCompanySelected
@@ -83,22 +95,20 @@ export default function DashboardCardSearch({
   const emptyActionHref = role === "SUPER_ADMIN" && !hasCompanySelected ? "/companies" : "/create-card";
   const emptyActionLabel = role === "SUPER_ADMIN" && !hasCompanySelected ? "Manage companies" : "Create card";
   const showEmptyAction = canCreateCard || (role === "SUPER_ADMIN" && !hasCompanySelected);
+  const noMatchingCardsMessage = normalizedQuery
+    ? `No cards match “${query}”.`
+    : locationFilter !== "all"
+      ? "There are no cards at this location."
+      : "There are no cards to display.";
   const searchPlaceholder = role === "EMPLOYEE"
     ? "Search your card by name or contact details"
     : "Search by name, designation, company, email, or phone";
-  const filterOptions: { value: CardFilter; label: string; count?: number }[] = [
-    { value: "recent", label: "Recent" },
-    { value: "all", label: "All", count: cards.length },
-    { value: "active", label: "Active", count: activeCards.length },
-    { value: "inactive", label: "Inactive", count: inactiveCards.length },
-  ];
-
   return (
     <>
-      <div className="dashboard-card-search mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm shadow-slate-900/[0.02]">
-        <section className="min-w-0 flex-1">
+      <div className="dashboard-card-search mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.04]">
+        <section className="min-w-0 flex-1 basis-60">
           <label htmlFor="card-search" className="sr-only">Search visiting cards</label>
-          <div className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 transition-colors">
+          <div className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 transition-colors focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10">
             <Search size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
             <input
               id="card-search"
@@ -110,25 +120,30 @@ export default function DashboardCardSearch({
             />
           </div>
         </section>
-        <div role="group" aria-label="Filter cards" className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
-          {filterOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={filter === option.value}
-              onClick={() => setFilter(option.value)}
-              className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                filter === option.value
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
+        {locationOptions.length > 0 && (
+          <label className="relative min-w-[180px] flex-1 basis-44 text-sm font-medium text-slate-700 sm:flex-none">
+            <span className="sr-only">Filter by location</span>
+            <select
+              aria-label="Filter by location"
+              value={locationFilter}
+              onChange={(event) => setLocationFilter(event.target.value)}
+              className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
             >
-              {option.label}
-              {option.count !== undefined && <span className="ml-1.5 text-slate-400">{option.count}</span>}
-            </button>
-          ))}
+              <option value="all">All locations</option>
+              {locationOptions.map((location) => (
+                <option key={`${location.id}-${location.officeLocation}`} value={location.officeLocation.trim().toLowerCase()}>
+                  {location.name}
+                </option>
+              ))}
+            </select>
+            <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          </label>
+        )}
+        <div aria-label="Recent cards" className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl border border-blue-100 bg-blue-50 px-4 text-sm font-semibold text-blue-700">
+          <Clock3 size={16} aria-hidden="true" />
+          Recent cards
         </div>
-        <span className="px-2 text-xs font-semibold text-slate-500">{resultLabel}</span>
       </div>
 
       <section>
@@ -138,13 +153,11 @@ export default function DashboardCardSearch({
             <p className="mt-1 text-sm text-slate-500">
               {normalizedQuery
                 ? `${matchingCards.length} matching ${countNoun}`
-                : filter === "recent"
-                  ? role === "EMPLOYEE"
-                    ? "The card assigned to your account."
-                    : role === "COMPANY_ADMIN"
-                      ? `Cards managed by ${scopeLabel}.`
-                      : `Cards in ${scopeLabel}.`
-                  : `${matchingCards.length} ${countNoun}`}
+                : role === "EMPLOYEE"
+                  ? "The card assigned to your account."
+                  : role === "COMPANY_ADMIN"
+                    ? `Cards managed by ${scopeLabel}.`
+                    : `Cards in ${scopeLabel}.`}
             </p>
           </div>
           {role !== "EMPLOYEE" && (
@@ -170,12 +183,12 @@ export default function DashboardCardSearch({
           </div>
         ) : matchingCards.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-500">
-            {normalizedQuery ? `No cards match “${query}”.` : filter === "active" ? "There are no active cards." : "There are no inactive cards."}
+            {noMatchingCardsMessage}
           </p>
         ) : (
           <div className="dashboard-card-grid grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {matchingCards.map((card) => (
-              <CardPreviewTile key={card.id} card={card} onSelect={setSelectedCard} />
+              <CardPreviewTile key={card.id} card={card} onSelect={setSelectedCard} role={role} />
             ))}
           </div>
         )}

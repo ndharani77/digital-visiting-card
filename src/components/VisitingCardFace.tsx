@@ -1,7 +1,9 @@
 import Image from "next/image";
-import { Globe, Linkedin, Mail, MapPin, Phone } from "lucide-react";
+import { Globe, Linkedin, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import type { VisitingCard } from "@/lib/types";
 import { DEFAULT_CARD_ACCENT, DEFAULT_COMPANY_LOGO } from "@/lib/card-defaults";
+import type { CompanyLocation } from "@/lib/company-settings";
+import { splitInternationalPhoneNumber } from "@/lib/country-calling-codes";
 
 type VisitingCardFaceProps = Pick<
   VisitingCard,
@@ -10,6 +12,7 @@ type VisitingCardFaceProps = Pick<
   | "company"
   | "countryCode"
   | "mobile"
+  | "whatsappNumber"
   | "email"
   | "address"
   | "website"
@@ -19,6 +22,11 @@ type VisitingCardFaceProps = Pick<
   | "accentColor"
 > & {
   showPlaceholders?: boolean;
+  onFieldChange?: (field: "fullName" | "designation" | "mobile" | "whatsappNumber" | "email" | "address" | "linkedin", value: string) => void;
+  showWhatsAppEditor?: boolean;
+  locations?: CompanyLocation[];
+  selectedLocationId?: string;
+  onLocationChange?: (location: CompanyLocation) => void;
 };
 
 export default function VisitingCardFace({
@@ -27,6 +35,7 @@ export default function VisitingCardFace({
   company,
   countryCode,
   mobile,
+  whatsappNumber,
   email,
   address,
   website,
@@ -35,27 +44,46 @@ export default function VisitingCardFace({
   logoData,
   accentColor,
   showPlaceholders = false,
+  onFieldChange,
+  showWhatsAppEditor = true,
+  locations = [],
+  selectedLocationId = "",
+  onLocationChange,
 }: VisitingCardFaceProps) {
   const accent = accentColor || DEFAULT_CARD_ACCENT;
+  const whatsappPhone = splitInternationalPhoneNumber(whatsappNumber || "", countryCode || "+91");
+  const whatsappDisplay = whatsappPhone.mobile
+    ? `${whatsappPhone.countryCode} ${whatsappPhone.mobile}`
+    : "";
   const rows = [
     {
+      field: "mobile" as const,
       Icon: Phone,
-      value: mobile ? `${countryCode || "+91"} ${mobile}` : showPlaceholders ? "Mobile number" : "",
+      value: mobile,
+      displayValue: mobile ? `${countryCode || "+91"} ${mobile}` : (showPlaceholders || onFieldChange ? "Mobile number" : ""),
     },
-    { Icon: Mail, value: email || (showPlaceholders ? "Email address" : "") },
-    ...(address ? [{ Icon: MapPin, value: address }] : []),
-    ...(website || showPlaceholders
+    ...(onFieldChange && showWhatsAppEditor
       ? [{
-          Icon: Globe,
-          value: website
-            ? website.replace(/^https?:\/\//i, "").replace(/\/$/, "")
-            : "Website (if available)",
+          field: "whatsappNumber" as const,
+          Icon: MessageCircle,
+          value: whatsappNumber?.trim() || "",
+          displayValue: whatsappDisplay ? `WhatsApp: ${whatsappDisplay}` : "WhatsApp number",
         }]
       : []),
-    ...(linkedin
-      ? [{ Icon: Linkedin, value: linkedinName?.trim() || fullName }]
+    { field: "email" as const, Icon: Mail, value: email, displayValue: email || (showPlaceholders || onFieldChange ? "Email address" : "") },
+    ...(address || onFieldChange ? [{ field: "address" as const, Icon: MapPin, value: address, displayValue: address || "Office address" }] : []),
+    ...(website || showPlaceholders
+      ? [{
+          field: null,
+          Icon: Globe,
+          value: "",
+          displayValue: website ? website.replace(/^https?:\/\//i, "").replace(/\/$/, "") : "Website (if available)",
+        }]
       : []),
-  ].filter((row) => row.value);
+    ...(linkedin || onFieldChange
+      ? [{ field: "linkedin" as const, Icon: Linkedin, value: linkedin, displayValue: linkedinName?.trim() || fullName || "LinkedIn profile" }]
+      : []),
+  ].filter((row) => row.displayValue);
 
   return (
     <article
@@ -85,24 +113,87 @@ export default function VisitingCardFace({
       </header>
 
       <div className="relative z-10 px-5 pb-5 pt-10">
-        <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-slate-950">
-          {fullName || (showPlaceholders ? "Your Name" : "")}
-        </h2>
+        {onFieldChange ? (
+          <input
+            aria-label="Full name"
+            value={fullName}
+            onChange={(event) => onFieldChange("fullName", event.target.value)}
+            placeholder="Your Name"
+            className="w-full break-words border-b border-transparent bg-transparent text-xl font-bold leading-tight tracking-tight text-slate-950 outline-none focus:border-[var(--card-preview-accent)]"
+          />
+        ) : (
+          <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-slate-950">
+            {fullName || (showPlaceholders ? "Your Name" : "")}
+          </h2>
+        )}
         <div className="mt-2 h-[2px] w-fit min-w-24 max-w-full bg-[var(--card-preview-accent)]" />
-        <p className="mt-2 break-words text-sm leading-5 text-slate-600">
-          {designation || (showPlaceholders ? "Your Designation" : "")}
-        </p>
+        {onFieldChange ? (
+          <input
+            aria-label="Designation"
+            value={designation}
+            onChange={(event) => onFieldChange("designation", event.target.value)}
+            placeholder="Your Designation"
+            className="mt-2 w-full break-words border-b border-transparent bg-transparent text-sm leading-5 text-slate-600 outline-none focus:border-[var(--card-preview-accent)]"
+          />
+        ) : (
+          <p className="mt-2 break-words text-sm leading-5 text-slate-600">
+            {designation || (showPlaceholders ? "Your Designation" : "")}
+          </p>
+        )}
 
         <div className="mt-6 space-y-3">
-          {rows.map(({ Icon, value }, index) => (
-            <div key={`${index}-${value}`} className="flex min-w-0 items-start gap-3">
+          {rows.map(({ field, Icon, value, displayValue }, index) => (
+            <div key={`${index}-${field || displayValue}`} className="flex min-w-0 items-start gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--card-preview-accent)] text-white">
                 <Icon size={15} aria-hidden="true" />
               </span>
               <span className="mt-0.5 min-h-7 w-px shrink-0 self-stretch bg-slate-300" />
-              <span className="min-w-0 break-words pt-0.5 text-sm leading-[1.4] text-slate-800">
-                {value}
-              </span>
+              {onFieldChange && field ? (
+                field === "address" ? (
+                  <div className="min-w-0 flex-1 space-y-2">
+                    {onLocationChange && (
+                      <select
+                        aria-label="Location"
+                        value={selectedLocationId}
+                        onChange={(event) => {
+                          const location = locations.find((item) => item.id === event.target.value);
+                          if (location) onLocationChange(location);
+                        }}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[var(--card-preview-accent)]"
+                      >
+                        <option value="">Select a location</option>
+                        {locations.map((location) => (
+                          <option key={location.id} value={location.id}>{location.name}</option>
+                        ))}
+                      </select>
+                    )}
+                    <textarea
+                      aria-label="Office address"
+                      value={value}
+                      onChange={(event) => onFieldChange(field, event.target.value)}
+                      rows={3}
+                      className="w-full resize-y break-words border-b border-transparent bg-transparent pt-0.5 text-sm leading-[1.4] text-slate-800 outline-none focus:border-[var(--card-preview-accent)]"
+                    />
+                  </div>
+                ) : (
+                  <input
+                    aria-label={field === "whatsappNumber" ? "WhatsApp number" : field === "fullName" ? "Full name" : field.charAt(0).toUpperCase() + field.slice(1)}
+                    value={
+                      field === "mobile"
+                        ? (value ? `${countryCode || "+91"} ${value}` : "")
+                        : field === "whatsappNumber"
+                          ? whatsappDisplay
+                          : value
+                    }
+                    onChange={(event) => onFieldChange(field, event.target.value)}
+                    className="min-w-0 flex-1 break-words border-b border-transparent bg-transparent pt-0.5 text-sm leading-[1.4] text-slate-800 outline-none focus:border-[var(--card-preview-accent)]"
+                  />
+                )
+              ) : (
+                <span className="min-w-0 break-words pt-0.5 text-sm leading-[1.4] text-slate-800">
+                  {displayValue}
+                </span>
+              )}
             </div>
           ))}
         </div>

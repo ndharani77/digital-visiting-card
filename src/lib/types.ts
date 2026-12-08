@@ -14,6 +14,7 @@ export type VisitingCard = {
   company: string;
   countryCode: string;
   mobile: string;
+  whatsappNumber?: string;
   email: string;
   address: string;
   website: string;

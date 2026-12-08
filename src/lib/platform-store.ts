@@ -51,6 +51,7 @@ type CardRow = {
   designation: string;
   country_code: string;
   mobile: string;
+  whatsapp_number: string;
   email: string;
   address: string;
   website: string;
@@ -225,6 +226,7 @@ function toVisitingCard(row: CardRow): VisitingCard {
     company: row.company_name,
     countryCode: row.country_code,
     mobile: row.mobile,
+    whatsappNumber: row.whatsapp_number ?? "",
     email: row.email,
     address: row.address,
     website: row.company_website,
@@ -244,7 +246,7 @@ function cardProjection(db: ReturnType<typeof getDatabase>) {
   return db`
     c.id, c.company_id, c.employee_id, c.full_name, c.designation,
     c.branch_id, (SELECT b.name FROM branches b WHERE b.id = c.branch_id) AS branch_name,
-    c.country_code, c.mobile, c.email, c.address, c.website, c.linkedin,
+    c.country_code, c.mobile, c.whatsapp_number, c.email, c.address, c.website, c.linkedin,
     c.linkedin_name, c.logo_data AS card_logo, c.is_active, c.view_count, c.preview, c.created_at,
     co.name AS company_name, co.address AS company_address, co.logo_data AS company_logo,
     co.website AS company_website, co.preview AS company_preview
@@ -1406,6 +1408,7 @@ export async function createCardForUser(
       };
       const card: VisitingCard = {
         ...input,
+        whatsappNumber: input.whatsappNumber ?? "",
         id: randomUUID(),
         companyId,
         employeeId,
@@ -1454,10 +1457,10 @@ export async function createCardForUser(
     await transaction`
       INSERT INTO cards (
         id, company_id, employee_id, full_name, designation, country_code,
-        mobile, email, address, website, linkedin, linkedin_name, logo_data, branch_id
+        mobile, whatsapp_number, email, address, website, linkedin, linkedin_name, logo_data, branch_id
       ) VALUES (
         ${cardId}, ${companyId}, ${employeeId}, ${input.fullName},
-        ${input.designation}, ${input.countryCode}, ${input.mobile},
+        ${input.designation}, ${input.countryCode}, ${input.mobile}, ${input.whatsappNumber ?? ""},
         ${input.email.trim().toLowerCase()}, ${input.address}, ${input.website},
         ${input.linkedin}, ${input.linkedinName ?? ""}, ${input.logoData ?? ""},
         ${input.branchId ?? null}
@@ -1495,10 +1498,64 @@ export async function createCardFromPublicForm(
   }, false);
 }
 
+export async function updateCardFromPublicForm(
+  identifier: string,
+  cardId: string,
+  input: NewCardInput
+): Promise<VisitingCard | null> {
+  const company = await findPublicCardFormCompany(identifier);
+  if (!company) return null;
+
+  const publicFormUser: AuthUser = {
+    id: "public-card-form",
+    email: "public-card-form",
+    role: "COMPANY_ADMIN",
+    companyId: company.id,
+    branchId: null,
+    employeeId: null,
+    mustChangePassword: false,
+    locale: "en",
+  };
+  return updateCardForUser(publicFormUser, cardId, {
+    ...input,
+    logoData: input.logoData || company.logoData,
+  });
+}
+
+export async function findDuplicatePublicCard(
+  identifier: string,
+  input: Pick<NewCardInput, "fullName" | "countryCode" | "mobile" | "email">
+): Promise<VisitingCard | null> {
+  const company = await findPublicCardFormCompany(identifier);
+  if (!company) return null;
+
+  const publicFormUser: AuthUser = {
+    id: "public-card-form",
+    email: "public-card-form",
+    role: "COMPANY_ADMIN",
+    companyId: company.id,
+    branchId: null,
+    employeeId: null,
+    mustChangePassword: false,
+    locale: "en",
+  };
+  const cards = await getCardsForUser(publicFormUser);
+  const name = input.fullName.trim().toLocaleLowerCase();
+  const email = input.email.trim().toLocaleLowerCase();
+  const mobile = `${input.countryCode}${input.mobile}`.replace(/[\s().-]/g, "");
+
+  return cards.find((card) => {
+    const cardName = card.fullName.trim().toLocaleLowerCase();
+    const cardEmail = card.email.trim().toLocaleLowerCase();
+    const cardMobile = `${card.countryCode || ""}${card.mobile}`.replace(/[\s().-]/g, "");
+    return cardName === name || cardEmail === email || cardMobile === mobile;
+  }) ?? null;
+}
+
 export async function updateCardForUser(
   user: AuthUser,
   id: string,
-  input: Pick<VisitingCard, "fullName" | "designation" | "countryCode" | "mobile" | "email" | "address" | "linkedin" | "linkedinName"> & {
+  input: Pick<VisitingCard, "fullName" | "designation" | "countryCode" | "mobile" | "whatsappNumber" | "email" | "address" | "linkedin" | "linkedinName"> & {
     logoData: string;
     branchId?: string | null;
   }
@@ -1548,7 +1605,7 @@ export async function updateCardForUser(
         linkedin: input.linkedin,
         linkedinName: input.linkedinName ?? "",
       };
-      Object.assign(card, updatedFields, { logoData: input.logoData });
+      Object.assign(card, updatedFields, { whatsappNumber: input.whatsappNumber ?? "", logoData: input.logoData });
       const currentCompany = state.companies.find((item) => item.id === card.companyId);
       const currentBranch = state.branches.find((item) => item.id === card.branchId && item.companyId === card.companyId);
       refreshCardPublicSlug(state, card, card.fullName, currentBranch?.name ?? currentCompany?.name ?? card.company);
@@ -1582,6 +1639,7 @@ export async function updateCardForUser(
       UPDATE cards SET
         full_name = ${input.fullName}, designation = ${input.designation},
         country_code = ${input.countryCode}, mobile = ${input.mobile},
+        whatsapp_number = ${input.whatsappNumber ?? ""},
         email = ${input.email.trim().toLowerCase()}, address = ${input.address},
         linkedin = ${input.linkedin}, linkedin_name = ${input.linkedinName ?? ""},
         logo_data = ${input.logoData},

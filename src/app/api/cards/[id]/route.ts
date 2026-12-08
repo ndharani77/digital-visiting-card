@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authFailureResponse } from "@/lib/api-auth";
 import { requireUser } from "@/lib/auth";
-import { validateCardFields } from "@/lib/card-validation";
+import { normalizeWhatsAppNumber, validateCardFields } from "@/lib/card-validation";
 import {
   deleteCardForUser,
   getCardsForUser,
@@ -63,13 +63,17 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
       return NextResponse.json({ message: Object.values(errors)[0], errors }, { status: 400 });
     }
 
-    const optionalText = (field: "address" | "linkedin" | "linkedinName") =>
+    const optionalText = (field: "address" | "linkedin" | "linkedinName" | "whatsappNumber") =>
       typeof data[field] === "string" ? data[field].trim() : "";
+    const whatsappNumber = data.whatsappNumber === undefined
+      ? current.whatsappNumber ?? ""
+      : normalizeWhatsAppNumber(optionalText("whatsappNumber"));
     const card = await updateCardForUser(user, id, {
       fullName: String(data.fullName).trim(),
       designation: String(data.designation).trim(),
       countryCode: String(data.countryCode).trim(),
       mobile: String(data.mobile).trim(),
+      whatsappNumber,
       email: String(data.email).trim(),
       address: optionalText("address"),
       linkedin: optionalText("linkedin"),

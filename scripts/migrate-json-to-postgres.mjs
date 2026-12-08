@@ -127,12 +127,12 @@ try {
       await transaction`
         INSERT INTO cards (
           id, company_id, employee_id, full_name, designation, country_code,
-          mobile, email, address, website, linkedin, linkedin_name, is_active,
+          mobile, whatsapp_number, email, address, website, linkedin, linkedin_name, is_active,
           logo_data, preview, created_at
         ) VALUES (
           ${card.id}, ${companyId}, ${card.employeeId}, ${String(card.fullName ?? "").trim()},
           ${String(card.designation ?? "").trim()}, ${String(card.countryCode ?? "+91")},
-          ${String(card.mobile ?? "").trim()}, ${normalizeEmail(card.email)},
+          ${String(card.mobile ?? "").trim()}, ${String(card.whatsappNumber ?? "").trim()}, ${normalizeEmail(card.email)},
           ${String(card.address ?? "")}, ${String(card.website ?? settings.website ?? "")},
           ${String(card.linkedin ?? "")}, ${String(card.linkedinName ?? "")},
           ${card.isActive !== false}, ${String(card.logoData ?? settings.logoData ?? "")},

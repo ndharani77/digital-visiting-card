@@ -345,6 +345,7 @@ export default async function Dashboard() {
             canCreateCard={user.role !== "EMPLOYEE" && (user.role !== "SUPER_ADMIN" || activeCompanyId !== null)}
             scopeLabel={cardScope}
             hasCompanySelected={user.role !== "SUPER_ADMIN" || activeCompanyId !== null}
+            locations={company?.locations ?? []}
           />
         </div>
       </main>

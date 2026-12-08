@@ -6,6 +6,7 @@ export type CardField =
   | "company"
   | "countryCode"
   | "mobile"
+  | "whatsappNumber"
   | "email"
   | "address"
   | "website"
@@ -23,6 +24,7 @@ const fieldLimits: Partial<Record<CardField, number>> = {
   company: 100,
   countryCode: 4,
   mobile: 30,
+  whatsappNumber: 30,
   email: 254,
   address: 250,
   website: 2048,
@@ -55,7 +57,7 @@ export function validateCardField(field: CardField, rawValue: unknown): string |
       };
       return `${labels[field]} is required.`;
     }
-    return `${field} must be text.`;
+    return `${field === "whatsappNumber" ? "WhatsApp number" : field} must be text.`;
   }
 
   const value = rawValue.trim();
@@ -107,6 +109,13 @@ export function validateCardField(field: CardField, rawValue: unknown): string |
       }
       break;
     }
+    case "whatsappNumber": {
+      const normalized = normalizeWhatsAppNumber(value);
+      if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
+        return "Enter the full WhatsApp number, including + and the country calling code.";
+      }
+      break;
+    }
     case "website":
       if (!isValidWebUrl(value)) return "Enter a valid website URL beginning with http:// or https://.";
       break;
@@ -129,6 +138,10 @@ export function validateCardField(field: CardField, rawValue: unknown): string |
   }
 }
 
+export function normalizeWhatsAppNumber(value: string): string {
+  return value.trim().replace(/[\s().-]/g, "");
+}
+
 export function validateCardFields(data: Record<string, unknown>): CardFieldErrors {
   const fields: CardField[] = [
     "fullName",
@@ -136,6 +149,7 @@ export function validateCardFields(data: Record<string, unknown>): CardFieldErro
     "company",
     "countryCode",
     "mobile",
+    "whatsappNumber",
     "email",
     "address",
     "website",

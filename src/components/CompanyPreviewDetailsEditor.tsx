@@ -488,117 +488,136 @@ export default function CompanyPreviewDetailsEditor({
     ? "flex h-full min-h-0 flex-col"
     : "flex min-w-0 flex-col";
   const embeddedContentClass = scrollable
-    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-5 md:p-8"
+    ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-5"
     : "min-w-0 flex-1 p-0";
 
   return (
     <div className={embedded ? embeddedClass : "flex min-h-screen flex-col md:flex-row"}>
       {!embedded && <Sidebar />}
       <Content className={embedded ? embeddedContentClass : "min-w-0 flex-1 p-5 md:p-8 xl:p-10"}>
-        <div className="mx-auto max-w-5xl">
+        <div className={`mx-auto ${embedded ? "max-w-3xl" : "max-w-5xl"}`}>
           {cardId && !embedded && <Link href="/my-cards" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-600"><ArrowLeft size={16} />Back to My Visiting Cards</Link>}
-          <header className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
+          <header className="mb-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-blue-50/50 p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{cardId ? "Individual card settings" : "Card experience"}</p>
-                <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 md:text-3xl">{embedded && cardId ? "Edit card preview" : cardId ? "Card preview" : "Scan page content"}</h1>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{cardId
-                  ? "Customize the About, Services, Enquiry, and WhatsApp content for this card. Unchanged settings continue to use company defaults."
-                  : "Customize the content visitors see after scanning a card. Enquiries are sent to the card owner’s email."}</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{cardId ? "Card-specific content" : "Company-wide content"}</p>
+                <h1 className="mt-1 text-lg font-bold tracking-tight text-slate-950 sm:text-xl">{cardId ? "Customize card preview" : "Customize scan page"}</h1>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
-                {cardId ? "Card-specific" : "Company default"}
+              <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800">
+                <span className="h-2 w-2 rounded-full bg-blue-600" aria-hidden="true" />
+                {cardId ? "This card only" : "Company default"}
               </span>
             </div>
-            <p className="mt-4 rounded-xl bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600">
-              {cardId
-                ? "Changes apply only to this card. Restore company defaults at any time."
-                : "Company defaults apply to cards without individual preview customizations."}
-            </p>
+            <p className="mt-2 text-sm leading-5 text-slate-600">{cardId
+              ? "Choose what visitors see in this card."
+              : "Choose what visitors see after scanning a card."}</p>
           </header>
 
-          <div role="group" aria-label="Preview detail tabs" className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
-            {editorTabOrder.map((tabId) => {
-              const label = tabLabel(tabId, preview);
-              const isHidden = isCompanyPreviewTabHidden(preview, tabId);
-              return (
-                <div
-                  key={tabId}
-                  data-preview-tab-target={tabId}
-                  className={`flex items-center rounded-xl border transition-colors ${
-                    dragOverTabId === tabId ? "border-blue-400 bg-blue-50" : activeSlide === tabId ? "border-blue-200 bg-blue-50/70" : "border-transparent hover:bg-slate-50"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={activeSlide === tabId}
-                    aria-controls={`preview-details-${tabId}`}
-                    onClick={() => setActiveSlide(tabId)}
-                    onPointerDown={(event) => {
-                      if (event.button !== 0) return;
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      setDraggedTabId(tabId);
-                      setDragOverTabId(tabId);
-                    }}
-                    onPointerMove={(event) => {
-                      if (draggedTabId !== tabId) return;
-                      setDragOverTabId(getTabIdAtPoint(event.clientX, event.clientY));
-                    }}
-                    onPointerUp={(event) => {
-                      if (draggedTabId === tabId) {
-                        const destinationId = getTabIdAtPoint(event.clientX, event.clientY);
-                        if (destinationId) moveTab(tabId, destinationId);
-                      }
-                      finishTabDrag();
-                    }}
-                    onPointerCancel={finishTabDrag}
-                    className={`inline-flex min-h-10 touch-none items-center gap-1.5 rounded-l-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
-                      activeSlide === tabId ? "text-blue-800" : "text-slate-600 hover:text-slate-900"
-                    } ${draggedTabId === tabId ? "cursor-grabbing opacity-50" : "cursor-grab"}`}
+          <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3">
+              <h2 className="text-sm font-bold text-slate-900">Preview sections</h2>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Select a section to edit. Drag to reorder, or use the eye button to show or hide it.</p>
+            </div>
+            <div role="group" aria-label="Preview detail tabs" className="flex flex-wrap items-center gap-2">
+              {editorTabOrder.map((tabId) => {
+                const label = tabLabel(tabId, preview);
+                const isHidden = isCompanyPreviewTabHidden(preview, tabId);
+                return (
+                  <div
+                    key={tabId}
+                    data-preview-tab-target={tabId}
+                    className={`flex items-center rounded-xl border transition-colors ${
+                      dragOverTabId === tabId ? "border-blue-400 bg-blue-50" : activeSlide === tabId ? "border-blue-200 bg-blue-50/70" : "border-transparent hover:bg-slate-50"
+                    }`}
                   >
-                    <GripVertical size={14} aria-hidden="true" className={activeSlide === tabId ? "text-blue-500" : "text-slate-400"} />
-                    {label}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${isHidden ? "Show" : "Hide"} ${label} tab`}
-                    aria-pressed={!isHidden}
-                    title={`${isHidden ? "Show" : "Hide"} tab`}
-                    onClick={() => toggleTabVisibility(tabId)}
-                    className="rounded-r-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                  >
-                    {isHidden ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-                  </button>
-                </div>
-              );
-            })}
-            <button type="button" onClick={openNewTabDrawer} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-dashed border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
-              <Plus size={16} /> Add tab
-            </button>
+                    <button
+                      type="button"
+                      aria-pressed={activeSlide === tabId}
+                      aria-controls={`preview-details-${tabId}`}
+                      onClick={() => setActiveSlide(tabId)}
+                      onPointerDown={(event) => {
+                        if (event.button !== 0) return;
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        setDraggedTabId(tabId);
+                        setDragOverTabId(tabId);
+                      }}
+                      onPointerMove={(event) => {
+                        if (draggedTabId !== tabId) return;
+                        setDragOverTabId(getTabIdAtPoint(event.clientX, event.clientY));
+                      }}
+                      onPointerUp={(event) => {
+                        if (draggedTabId === tabId) {
+                          const destinationId = getTabIdAtPoint(event.clientX, event.clientY);
+                          if (destinationId) moveTab(tabId, destinationId);
+                        }
+                        finishTabDrag();
+                      }}
+                      onPointerCancel={finishTabDrag}
+                      className={`inline-flex min-h-10 touch-none items-center gap-1.5 rounded-l-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${
+                        activeSlide === tabId ? "text-blue-800" : "text-slate-600 hover:text-slate-900"
+                      } ${draggedTabId === tabId ? "cursor-grabbing opacity-50" : "cursor-grab"}`}
+                    >
+                      <GripVertical size={14} aria-hidden="true" className={activeSlide === tabId ? "text-blue-500" : "text-slate-400"} />
+                      {label}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${isHidden ? "Show" : "Hide"} ${label} tab`}
+                      aria-pressed={!isHidden}
+                      title={`${isHidden ? "Show" : "Hide"} tab`}
+                      onClick={() => toggleTabVisibility(tabId)}
+                      className="rounded-r-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    >
+                      {isHidden ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                    </button>
+                  </div>
+                );
+              })}
+              <button type="button" onClick={openNewTabDrawer} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-dashed border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                <Plus size={16} /> Add section
+              </button>
+            </div>
           </div>
 
           <div>
             <section id="preview-details-about" aria-labelledby="preview-details-about-title" hidden={activeSlide !== "about"} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-              <h2 id="preview-details-about-title" className="text-lg font-bold text-slate-900">About Us</h2>
+              <h2 id="preview-details-about-title" className="text-lg font-bold text-slate-900">About section</h2>
+              <p className="mt-1 text-sm text-slate-500">Introduce the company and shape the content visitors see in About Us.</p>
               <div className="mt-5 grid gap-5">
+                <SectionHeading title="Title and introduction" description="Set the small label, tab name, main heading, and opening text." />
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <TextField label="Eyebrow text" value={preview.about.kicker} onChange={(value) => updateAbout("kicker", value)} />
-                  <TextField label="Tab label" maxLength={100} value={preview.tabs.about} onChange={(value) => setPreview((current) => ({ ...current, tabs: { ...current.tabs, about: value } }))} />
-                  <TextField label="Heading" value={preview.about.title} onChange={(value) => updateAbout("title", value)} />
+                  <TextField label="Small label above heading" value={preview.about.kicker} onChange={(value) => updateAbout("kicker", value)} />
+                  <TextField label="Tab name" maxLength={100} value={preview.tabs.about} onChange={(value) => setPreview((current) => ({ ...current, tabs: { ...current.tabs, about: value } }))} />
+                  <TextField label="Main heading" value={preview.about.title} onChange={(value) => updateAbout("title", value)} />
                 </div>
-                <TextArea label="Introduction" value={preview.about.description} onChange={(value) => updateAbout("description", value)} />
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <TextField label="Vision heading" value={preview.about.visionTitle} onChange={(value) => updateAbout("visionTitle", value)} />
-                  <TextField label="Mission heading" value={preview.about.missionTitle} onChange={(value) => updateAbout("missionTitle", value)} />
+                <TextArea label="Introduction text" value={preview.about.description} onChange={(value) => updateAbout("description", value)} />
+                <SectionHeading title="Vision and mission" description="Keep each statement with its own heading so visitors can easily tell them apart." />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <section aria-labelledby="preview-vision-heading" className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <div>
+                      <h3 id="preview-vision-heading" className="font-semibold text-slate-900">Vision statement</h3>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">Describe the future the company is working toward.</p>
+                    </div>
+                    <TextField label="Heading shown to visitors" value={preview.about.visionTitle} onChange={(value) => updateAbout("visionTitle", value)} />
+                    <TextArea label="Vision statement" value={preview.about.vision} onChange={(value) => updateAbout("vision", value)} />
+                  </section>
+                  <section aria-labelledby="preview-mission-heading" className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                    <div>
+                      <h3 id="preview-mission-heading" className="font-semibold text-slate-900">Mission statement</h3>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">Explain how the company plans to achieve its vision.</p>
+                    </div>
+                    <TextField label="Heading shown to visitors" value={preview.about.missionTitle} onChange={(value) => updateAbout("missionTitle", value)} />
+                    <TextArea label="Mission statement" value={preview.about.mission} onChange={(value) => updateAbout("mission", value)} />
+                  </section>
                 </div>
-                <TextArea label="Vision" value={preview.about.vision} onChange={(value) => updateAbout("vision", value)} />
-                <TextArea label="Mission" value={preview.about.mission} onChange={(value) => updateAbout("mission", value)} />
               </div>
 
               <div className="mt-8 border-t border-slate-100 pt-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h3 className="font-semibold text-slate-900">Company metrics</h3>
+                  <div>
+                    <h3 className="font-semibold text-slate-900">Company highlights</h3>
+                    <p className="mt-1 text-xs text-slate-500">Show key figures such as years of experience or clients served.</p>
+                  </div>
                   <AddButton onClick={addMetric}>Add metric</AddButton>
                 </div>
                 <div className="space-y-3">
@@ -614,7 +633,10 @@ export default function CompanyPreviewDetailsEditor({
 
               <div className="mt-8 border-t border-slate-100 pt-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h3 className="font-semibold text-slate-900">Additional About Us sections</h3>
+                  <div>
+                    <h3 className="font-semibold text-slate-900">Additional content</h3>
+                    <p className="mt-1 text-xs text-slate-500">Add optional sections with a heading, description, or image.</p>
+                  </div>
                   <AddButton onClick={addAboutSection}>Add section</AddButton>
                 </div>
                 <div className="space-y-4">
@@ -632,7 +654,7 @@ export default function CompanyPreviewDetailsEditor({
               </div>
 
               <div className="mt-8 border-t border-slate-100 pt-6">
-                <h3 className="mb-4 font-semibold text-slate-900">Scan page labels</h3>
+                <SectionHeading title="Card actions and messages" description="Set the labels visitors see on contact actions, navigation, and the page footer." />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <TextField label="Call action" maxLength={100} value={preview.labels.call} onChange={(value) => setPreview((current) => ({ ...current, labels: { ...current.labels, call: value } }))} />
                   <TextField label="Contact action" maxLength={100} value={preview.labels.addContact} onChange={(value) => setPreview((current) => ({ ...current, labels: { ...current.labels, addContact: value } }))} />
@@ -652,22 +674,22 @@ export default function CompanyPreviewDetailsEditor({
             <section id="preview-details-services" aria-labelledby="preview-details-services-title" hidden={activeSlide !== "services"} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 id="preview-details-services-title" className="text-lg font-bold text-slate-900">Services</h2>
-                  <p className="mt-1 text-sm text-slate-500">{cardId
-                    ? "Edit the tab and every service for this card only."
-                    : "Manage the default services shown on cards in this company."}</p>
+                  <h2 id="preview-details-services-title" className="text-lg font-bold text-slate-900">Services section</h2>
+                  <p className="mt-1 text-sm text-slate-500">Choose the section title and add the services visitors can browse.</p>
                 </div>
                 <AddButton onClick={addService}>Add service</AddButton>
               </div>
-              <div className="mb-5">
+              <div className="mb-5 border-t border-slate-100 pt-5">
+                <SectionHeading title="Tab and section titles" description="These headings appear in the preview navigation and Services section." />
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <TextField label="Tab label" maxLength={100} value={preview.tabs.services} onChange={(value) => setPreview((current) => ({ ...current, tabs: { ...current.tabs, services: value } }))} />
+                  <TextField label="Tab name" maxLength={100} value={preview.tabs.services} onChange={(value) => setPreview((current) => ({ ...current, tabs: { ...current.tabs, services: value } }))} />
                   <TextField label="Section heading" value={preview.services.title} onChange={(value) => setPreview((current) => ({ ...current, services: { ...current.services, title: value } }))} />
                   <TextField label="More link label" maxLength={100} value={preview.services.moreLabel} onChange={(value) => setPreview((current) => ({ ...current, services: { ...current.services, moreLabel: value } }))} />
                   <TextField label="More link URL" maxLength={2048} value={preview.services.moreLink} onChange={(value) => setPreview((current) => ({ ...current, services: { ...current.services, moreLink: value } }))} />
                 </div>
               </div>
-              <div className="space-y-5">
+              <div className="space-y-5 border-t border-slate-100 pt-5">
+                <SectionHeading title="Service listings" description="Add a title, description, optional link, and image for each service." />
                 {preview.services.items.map((service, index) => {
                   return (
                     <article key={service.id} id={`preview-entry-${service.id}`} tabIndex={-1} className="space-y-4 rounded-xl border border-slate-200 p-4 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -695,17 +717,18 @@ export default function CompanyPreviewDetailsEditor({
             </section>
 
             <section id="preview-details-enquiry" aria-labelledby="preview-details-enquiry-title" hidden={activeSlide !== "enquiry"} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-              <h2 id="preview-details-enquiry-title" className="text-lg font-bold text-slate-900">Enquiry Form</h2>
-              <p className="mt-1 text-sm text-slate-500">The form will still address the message to the card owner&apos;s email.</p>
+              <h2 id="preview-details-enquiry-title" className="text-lg font-bold text-slate-900">Enquiry form</h2>
+              <p className="mt-1 text-sm text-slate-500">Configure the form visitors use to contact the card owner.</p>
+              <SectionHeading title="Form setup" description="Set the tab name, form heading, introduction, and submit button." className="mt-5" />
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                <TextField label="Tab label" maxLength={100} value={preview.tabs.enquiry} onChange={(value) => setPreview((current) => ({ ...current, tabs: { ...current.tabs, enquiry: value } }))} />
+                <TextField label="Tab name" maxLength={100} value={preview.tabs.enquiry} onChange={(value) => setPreview((current) => ({ ...current, tabs: { ...current.tabs, enquiry: value } }))} />
                 <TextField label="Form heading" value={preview.enquiry.title} onChange={(value) => setPreview((current) => ({ ...current, enquiry: { ...current.enquiry, title: value } }))} />
                 <TextField label="Submit button label" maxLength={100} value={preview.enquiry.submitLabel} onChange={(value) => setPreview((current) => ({ ...current, enquiry: { ...current.enquiry, submitLabel: value } }))} />
                 <TextArea label="Introductory text" maxLength={2000} value={preview.enquiry.description} onChange={(value) => setPreview((current) => ({ ...current, enquiry: { ...current.enquiry, description: value } }))} />
               </div>
               <div className="mt-8 border-t border-slate-100 pt-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h3 className="font-semibold text-slate-900">Form fields</h3>
+                  <h3 className="font-semibold text-slate-900">Visitor information fields</h3>
                   <AddButton onClick={addEnquiryField}>Add field</AddButton>
                 </div>
                 <div className="space-y-4">
@@ -735,7 +758,8 @@ export default function CompanyPreviewDetailsEditor({
               <section key={tab.id} id={`preview-details-${tab.id}`} aria-labelledby={`preview-details-title-${tab.id}`} hidden={activeSlide !== tab.id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
                 <div className="mb-5 flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <h2 id={`preview-details-title-${tab.id}`} className="text-lg font-bold text-slate-900">Custom tab</h2>
+                    <h2 id={`preview-details-title-${tab.id}`} className="text-lg font-bold text-slate-900">Custom section</h2>
+                    <p className="mt-1 text-sm text-slate-500">Set the section name and organize its content.</p>
                     <TextField label="Tab heading" maxLength={100} value={tab.title} onChange={(value) => updateCustomTab(tab.id, { title: value })} />
                   </div>
                   <RemoveButton label={`Remove ${tab.title || "custom"} tab`} onClick={() => removeCustomTab(tab.id)} />
@@ -768,9 +792,9 @@ export default function CompanyPreviewDetailsEditor({
           {message && <p role="status" className="mt-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
           {(!embedded || !scrollable) && (
             <footer className="mt-7 flex flex-wrap justify-end gap-3 border-t border-slate-200 py-5">
-              {cardId && <button type="button" onClick={() => { void restoreCompanyDefaults(); }} disabled={loading || !loaded || saving || !isCustom} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><RotateCcw size={17} />Use company defaults</button>}
+              {cardId && <button type="button" onClick={() => { void restoreCompanyDefaults(); }} disabled={loading || !loaded || saving || !isCustom} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><RotateCcw size={17} />Restore company defaults</button>}
               {!cardId && <button type="button" onClick={() => { void applyPreviewToAllCards(); }} disabled={loading || !loaded || saving || applyingAll} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">{applyingAll ? "Applying..." : "Apply all"}</button>}
-              <button type="button" onClick={() => { void save(); }} disabled={loading || !loaded || saving || applyingAll} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} />{saving ? "Saving..." : "Save preview details"}</button>
+              <button type="button" onClick={() => { void save(); }} disabled={loading || !loaded || saving || applyingAll} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} />{saving ? "Saving..." : cardId ? "Save changes" : "Save preview"}</button>
             </footer>
           )}
         </div>
@@ -778,9 +802,9 @@ export default function CompanyPreviewDetailsEditor({
       {embedded && scrollable && (
         <footer className="shrink-0 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur">
           <div className="mx-auto grid max-w-4xl grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {cardId && <button type="button" onClick={() => { void restoreCompanyDefaults(); }} disabled={loading || !loaded || saving || !isCustom} className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-2 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><RotateCcw size={17} />Use company defaults</button>}
+            {cardId && <button type="button" onClick={() => { void restoreCompanyDefaults(); }} disabled={loading || !loaded || saving || !isCustom} className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-2 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"><RotateCcw size={17} />Restore defaults</button>}
             {!cardId && <button type="button" onClick={() => { void applyPreviewToAllCards(); }} disabled={loading || !loaded || saving || applyingAll} className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50 px-2 py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">{applyingAll ? "Applying..." : "Apply all"}</button>}
-            <button type="button" onClick={() => { void save(); }} disabled={loading || !loaded || saving || applyingAll} className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} />{saving ? "Saving..." : "Save preview details"}</button>
+            <button type="button" onClick={() => { void save(); }} disabled={loading || !loaded || saving || applyingAll} className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-2 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"><Save size={17} />{saving ? "Saving..." : cardId ? "Save changes" : "Save preview"}</button>
           </div>
         </footer>
       )}
@@ -923,6 +947,23 @@ function TextArea({ label, value, onChange, maxLength = 10_000 }: { label: strin
       <span className="mb-2 block text-sm font-semibold text-slate-700">{label}</span>
       <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={4} maxLength={maxLength} className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
     </label>
+  );
+}
+
+function SectionHeading({
+  title,
+  description,
+  className = "",
+}: {
+  title: string;
+  description: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+      <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>
+    </div>
   );
 }
 

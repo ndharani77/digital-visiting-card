@@ -222,8 +222,12 @@ export default function CompanyProfile({
     {isEditingPreview && <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/40">
       <button type="button" aria-label="Close preview editor" onClick={() => setIsEditingPreview(false)} className="absolute inset-0 h-full w-full cursor-default" />
       <aside role="dialog" aria-modal="true" aria-labelledby="preview-editor-drawer-title" className="relative flex h-full min-h-0 w-full max-w-3xl flex-col overscroll-contain bg-white shadow-2xl">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3">
-          <h2 id="preview-editor-drawer-title" className="text-base font-bold text-slate-950">Edit this card preview</h2>
+        <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-700">Card preview</p>
+            <h2 id="preview-editor-drawer-title" className="mt-1 text-lg font-bold text-slate-950">Preview settings</h2>
+            <p className="mt-1 text-sm text-slate-500">Customize the company information shown on this card.</p>
+          </div>
           <button type="button" aria-label="Close preview editor" onClick={() => setIsEditingPreview(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button>
         </header>
         <CompanyPreviewDetailsEditor

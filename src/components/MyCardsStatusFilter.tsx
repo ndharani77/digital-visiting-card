@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, CirclePause, CreditCard, Search, X } from "lucide-react";
 import CardPreviewDrawer from "@/components/CardPreviewDrawer";
 import CardPreviewTile from "@/components/CardPreviewTile";
@@ -22,6 +22,21 @@ export default function MyCardsStatusFilter({
   const [branchFilter, setBranchFilter] = useState("all");
   const [companyFilter, setCompanyFilter] = useState("all");
   const [selectedCard, setSelectedCard] = useState<VisitingCard | null>(null);
+
+  useEffect(() => {
+    function restorePreviewFromHistory() {
+      const state = window.history.state;
+      const cardId = state && typeof state === "object" && "cardPreviewDrawer" in state &&
+        typeof state.cardPreviewDrawer === "string"
+        ? state.cardPreviewDrawer
+        : null;
+      setSelectedCard(cardId ? cards.find((card) => card.id === cardId) ?? null : null);
+    }
+
+    window.addEventListener("popstate", restorePreviewFromHistory);
+    return () => window.removeEventListener("popstate", restorePreviewFromHistory);
+  }, [cards]);
+
   const branchNames = [...new Set(cards.map((card) => card.branchName).filter((name): name is string => Boolean(name)))]
     .sort((left, right) => left.localeCompare(right));
   const companyCards = companyFilter === "all"
@@ -129,10 +144,10 @@ export default function MyCardsStatusFilter({
 
       <div className="space-y-10">
         {(filter === "all" || filter === "active") && matchingActiveCards.length > 0 && (
-          <CardSection title="Active cards" cards={matchingActiveCards} isActive onSelectCard={setSelectedCard} />
+          <CardSection title="Active cards" cards={matchingActiveCards} isActive onSelectCard={setSelectedCard} role={role} />
         )}
         {(filter === "all" || filter === "inactive") && matchingInactiveCards.length > 0 && (
-          <CardSection title="Inactive cards" cards={matchingInactiveCards} isActive={false} onSelectCard={setSelectedCard} />
+          <CardSection title="Inactive cards" cards={matchingInactiveCards} isActive={false} onSelectCard={setSelectedCard} role={role} />
         )}
         {normalizedQuery && matchingCards.length === 0 && (
           <p role="status" className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">No visiting cards match “{query.trim()}”.</p>
@@ -204,11 +219,13 @@ function CardSection({
   cards,
   isActive,
   onSelectCard,
+  role,
 }: {
   title: string;
   cards: VisitingCard[];
   isActive: boolean;
   onSelectCard: (card: VisitingCard) => void;
+  role: UserRole;
 }) {
   return (
     <section aria-labelledby={`${isActive ? "active" : "inactive"}-cards-title`}>
@@ -221,7 +238,7 @@ function CardSection({
       </div>
       <div className="dashboard-card-grid grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {cards.map((card) => (
-          <CardPreviewTile key={card.id} card={card} onSelect={onSelectCard} />
+          <CardPreviewTile key={card.id} card={card} onSelect={onSelectCard} role={role} />
         ))}
       </div>
     </section>
