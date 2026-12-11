@@ -219,8 +219,7 @@ export async function requirePageUser(returnTo = "/"): Promise<AuthUser> {
 }
 
 export async function getActiveCompanyId(user: AuthUser): Promise<string | null> {
-  if (user.role !== "SUPER_ADMIN") return user.companyId;
-  return (await cookies()).get(ACTIVE_COMPANY_COOKIE)?.value ?? null;
+  return user.role === "SUPER_ADMIN" ? null : user.companyId;
 }
 
 export function canManageCompany(user: AuthUser, companyId: string): boolean {

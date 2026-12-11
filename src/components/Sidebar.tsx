@@ -49,7 +49,7 @@ const navigation: NavigationItem[] = [
   { href: "/all-cards", label: "Cards", messageKey: null, icon: CreditCard },
   { href: "/companies", label: "Companies", messageKey: null, icon: Building2 },
   { href: "/analytics", label: "Analytics", messageKey: null, icon: LayoutDashboard },
-  { href: "/change-password", label: "Settings", messageKey: "nav.settings", icon: Settings2 },
+  { href: "/settings", label: "Settings", messageKey: "nav.settings", icon: Settings2 },
 ];
 
 const companyNavigation: NavigationItem[] = [
@@ -79,9 +79,8 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
   const [locale, setLocale] = useState<AppLocale>(DEFAULT_USER_PREFERENCES.locale);
   const [companyBrand, setCompanyBrand] = useState<CompanyBrand | null>(null);
   const [companyBrandLoaded, setCompanyBrandLoaded] = useState(false);
+  const [superAdminSidebarLogo, setSuperAdminSidebarLogo] = useState("/brihaspathi-sidebar-logo.svg");
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
-  const [activeCompanyId, setActiveCompanyId] = useState<string | null>(null);
-  const [switchingCompany, setSwitchingCompany] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
 
@@ -93,7 +92,13 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         setCompanyBrandLoaded(true);
       }
     }
+    function handleSuperAdminLogoUpdate(event: Event) {
+      if (event instanceof CustomEvent && typeof event.detail === "string") {
+        setSuperAdminSidebarLogo(event.detail);
+      }
+    }
     window.addEventListener("company-branding-updated", handleBrandingUpdate);
+    window.addEventListener("superadmin-sidebar-logo-updated", handleSuperAdminLogoUpdate);
     async function loadWorkspace() {
       try {
         const sessionResponse = await fetch("/api/auth/session");
@@ -101,7 +106,15 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         if (!sessionResponse.ok) throw new Error(session.message || "Unable to load the current account.");
         if (cancelled) return;
         setUser(session.user as SessionUser);
-        setActiveCompanyId(session.activeCompanyId);
+        if (session.user.role === "SUPER_ADMIN") {
+          const sidebarLogoResponse = await fetch("/api/platform/sidebar-logo");
+          const sidebarLogo = await sidebarLogoResponse.json();
+          if (!sidebarLogoResponse.ok) throw new Error(sidebarLogo.message || "Unable to load the superadmin sidebar logo.");
+          if (!sidebarLogo || typeof sidebarLogo.sidebarLogoData !== "string") {
+            throw new Error("Superadmin sidebar logo settings are invalid.");
+          }
+          if (!cancelled) setSuperAdminSidebarLogo(sidebarLogo.sidebarLogoData);
+        }
         const preferencesResponse = await fetch("/api/auth/preferences");
         const preferences = await preferencesResponse.json();
         if (!preferencesResponse.ok) throw new Error(preferences.message || "Unable to load personal preferences.");
@@ -112,8 +125,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         if (isDisplayDensity(preferences.displayDensity)) {
           document.documentElement.dataset.displayDensity = preferences.displayDensity;
         }
-        const hasCompanyWorkspace = session.user.role === "COMPANY_ADMIN" ||
-          (session.user.role === "SUPER_ADMIN" && Boolean(session.activeCompanyId));
+        const hasCompanyWorkspace = session.user.role === "COMPANY_ADMIN";
         if (!hasCompanyWorkspace) {
           document.documentElement.dataset.companyTheme = DEFAULT_COMPANY_THEME;
           if (session.user.role === "EMPLOYEE") return;
@@ -147,6 +159,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     return () => {
       cancelled = true;
       window.removeEventListener("company-branding-updated", handleBrandingUpdate);
+      window.removeEventListener("superadmin-sidebar-logo-updated", handleSuperAdminLogoUpdate);
       document.documentElement.dataset.companyTheme = DEFAULT_COMPANY_THEME;
       document.documentElement.dataset.displayDensity = DEFAULT_USER_PREFERENCES.displayDensity;
       document.documentElement.lang = DEFAULT_USER_PREFERENCES.locale;
@@ -172,9 +185,8 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     }`;
   }
 
-  const isPlatformWideAdmin = user?.role === "SUPER_ADMIN" && !activeCompanyId;
-  const isCompanyWorkspace = user?.role === "COMPANY_ADMIN" ||
-    (user?.role === "SUPER_ADMIN" && activeCompanyId !== null);
+  const isPlatformWideAdmin = user?.role === "SUPER_ADMIN";
+  const isCompanyWorkspace = user?.role === "COMPANY_ADMIN";
   const visibleNavigation = !user
     ? employeeNavigation.slice(0, 2)
     : isPlatformWideAdmin
@@ -184,8 +196,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
           const baseNavigation = user.role === "SUPER_ADMIN"
             ? companyNavigation.filter(({ href }) => href !== "/my-cards")
             : companyNavigation;
-          const activeCompanyIdForNavigation = activeCompanyId ?? user.companyId;
-          const activeCompany = companies.find((company) => company.id === activeCompanyIdForNavigation);
+          const activeCompany = companies.find((company) => company.id === user.companyId);
           if (!activeCompany?.branchEnabled || user.branchId) return baseNavigation;
           const withBranches = [...baseNavigation];
           const insertAt = Math.max(1, withBranches.findIndex(({ href }) => href === "/company"));
@@ -200,11 +211,22 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
         : employeeNavigation;
   const translateNavigation = (label: string, key: MessageKey | null) =>
     key ? translate(locale, key) : label;
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const useSuppliedDefaultLogo = !companyBrand?.logoData ||
     companyBrand.logoData === DEFAULT_COMPANY_LOGO ||
     companyBrand.logoData === "/brihaspathi-brand.png" ||
     companyBrand.logoData === "/brihaspathi-brand-cropped.jpg";
-  const companyLogo = !companyBrandLoaded ? null : companyBrand?.logoData && !useSuppliedDefaultLogo ? (
+  const companyLogo = isSuperAdmin ? (
+    <Image
+      src={superAdminSidebarLogo}
+      alt="Brihaspathi Technologies logo"
+      width={220}
+      height={64}
+      unoptimized
+      priority
+      className="h-full w-full object-contain object-left"
+    />
+  ) : !companyBrandLoaded ? null : companyBrand?.logoData && !useSuppliedDefaultLogo ? (
     <Image
       src={companyBrand.logoData}
       alt={`${companyBrand.name} logo`}
@@ -215,7 +237,7 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
     />
   ) : (
     <Image
-      src="/brihaspathi-brand-cropped.jpg"
+      src="/brihaspathi-sidebar-logo.svg"
       alt="Brihaspathi Technologies logo"
       width={180}
       height={48}
@@ -223,25 +245,6 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
       className="h-full w-full object-contain object-left"
     />
   );
-  async function switchCompany(companyId: string) {
-    setSwitchingCompany(true);
-    setAccountError("");
-    try {
-      const response = await fetch("/api/auth/active-company", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId: companyId || null }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || "Unable to switch companies.");
-      window.location.reload();
-    } catch (error) {
-      setAccountError(error instanceof Error ? error.message : "Unable to switch companies.");
-    } finally {
-      setSwitchingCompany(false);
-    }
-  }
-
   async function signOut() {
     setSigningOut(true);
     try {
@@ -252,43 +255,6 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
       setAccountError(error instanceof Error ? error.message : "Unable to sign out.");
       setSigningOut(false);
     }
-  }
-
-  function companyControl(mobile = false) {
-    if (!user || user.role === "EMPLOYEE") return null;
-    if (user.role !== "SUPER_ADMIN") return null;
-    if (activeCompanyId) {
-      return (
-        <div className={`rounded-xl px-3 py-2 ${mobile ? "col-span-2 border border-slate-200 bg-slate-50" : "mb-5 border border-slate-200 bg-slate-50"}`}>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Company workspace</p>
-          <button
-            type="button"
-            disabled={switchingCompany}
-            onClick={() => void switchCompany("")}
-            className="mt-1 text-xs font-semibold text-blue-700 underline underline-offset-2 disabled:opacity-60"
-          >
-            {switchingCompany ? "Changing workspace..." : "All workspaces"}
-          </button>
-        </div>
-      );
-    }
-    return (
-      <label className={`block rounded-xl px-3 py-2 ${mobile ? "col-span-2 border border-slate-200 bg-slate-50" : "mb-5 border border-slate-200 bg-slate-50"}`}>
-        <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Active company</span>
-        <select
-          aria-label="Select active company"
-          value={activeCompanyId ?? ""}
-          disabled={switchingCompany}
-          onChange={(event) => void switchCompany(event.target.value)}
-          className="w-full bg-transparent text-sm text-slate-900 outline-none disabled:opacity-60"
-        >
-          <option value="" className="text-slate-900">All companies</option>
-          {companies.map((company) => (
-            <option key={company.id} value={company.id} className="text-slate-900">{company.name}</option>
-          ))}
-        </select>
-      </label>
-    );
   }
 
   return (
@@ -314,7 +280,6 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
       {mobileOpen && (
         <nav id="mobile-navigation" aria-label="Main navigation" className="fixed inset-x-0 top-[68px] z-40 max-h-[calc(100vh-68px)] overflow-y-auto border-b border-slate-200 bg-white p-3 shadow-xl md:hidden">
           <div className="grid grid-cols-2 gap-2">
-            {companyControl(true)}
             {visibleNavigation.map(({ href, label, messageKey, icon: Icon }) => (
               href === "/create-card" ? (
                 <CreateCardDrawerButton
@@ -350,7 +315,6 @@ function SidebarContents({ persistent = false }: { persistent?: boolean }) {
             {companyLogo}
           </span>
         </Link>
-        {companyControl()}
         {accountError && <p role="alert" className="mb-3 px-2 text-xs text-red-600">{accountError}</p>}
 
         <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">

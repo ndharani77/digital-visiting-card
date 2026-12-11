@@ -6,7 +6,7 @@ import { Eye } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import QRCodeDownloads from "@/components/QRCodeDownloads";
 import type { VisitingCard } from "@/lib/types";
-import { getCardQrPath, getCardQrViewerPath } from "@/lib/card-slug";
+import { getCardQrUrl, getCardQrViewerPath } from "@/lib/card-slug";
 
 export default function VisitingCardPreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const [card, setCard] = useState<VisitingCard | null>(null);
@@ -25,7 +25,7 @@ export default function VisitingCardPreviewPage({ params }: { params: Promise<{ 
         if (!res.ok) throw new Error(data.message || "Card not found.");
         const loadedCard = data as VisitingCard;
         setCard(loadedCard);
-        setQrUrl(`${window.location.origin}${getCardQrPath(loadedCard)}`);
+        setQrUrl(getCardQrUrl(loadedCard, window.location.origin));
         const canonicalPath = getCardQrViewerPath(loadedCard);
         if (window.location.pathname !== canonicalPath) {
           window.history.replaceState(window.history.state, "", canonicalPath);

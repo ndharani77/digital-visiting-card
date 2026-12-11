@@ -17,6 +17,7 @@ import {
   DEFAULT_WEBSITE,
 } from "@/lib/card-defaults";
 import type { CompanyLocation } from "@/lib/company-settings";
+import type { VisitingCard } from "@/lib/types";
 
 const initialForm = {
   fullName: "", designation: "", company: DEFAULT_COMPANY, countryCode: "+91", mobile: "",
@@ -24,6 +25,29 @@ const initialForm = {
   address: "", website: DEFAULT_WEBSITE, linkedin: "", linkedinName: "", logoData: DEFAULT_COMPANY_LOGO, branchId: "",
   backgroundColor: DEFAULT_CARD_BACKGROUND, accentColor: DEFAULT_CARD_ACCENT,
 };
+
+type DuplicatePublicCard = Pick<
+  VisitingCard,
+  "id" | "fullName" | "designation" | "countryCode" | "mobile" | "whatsappNumber" | "email" | "address" | "linkedin" | "linkedinName" | "logoData"
+>;
+
+function isDuplicatePublicCard(value: unknown): value is DuplicatePublicCard {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    "id" in value && typeof value.id === "string" &&
+    "fullName" in value && typeof value.fullName === "string" &&
+    "designation" in value && typeof value.designation === "string" &&
+    "countryCode" in value && typeof value.countryCode === "string" &&
+    "mobile" in value && typeof value.mobile === "string" &&
+    "email" in value && typeof value.email === "string" &&
+    "address" in value && typeof value.address === "string" &&
+    "linkedin" in value && typeof value.linkedin === "string" &&
+    (!("linkedinName" in value) || typeof value.linkedinName === "string") &&
+    (!("whatsappNumber" in value) || typeof value.whatsappNumber === "string") &&
+    (!("logoData" in value) || typeof value.logoData === "string")
+  );
+}
 
 function isCompanyLocation(value: unknown): value is CompanyLocation {
   return Boolean(
@@ -74,6 +98,7 @@ export default function CreateCardPage() {
   const [publicFormIdentifier, setPublicFormIdentifier] = useState("");
   const [showPublicPreview, setShowPublicPreview] = useState(false);
   const [publicCardCreated, setPublicCardCreated] = useState(false);
+  const [existingCardFound, setExistingCardFound] = useState(false);
   const [createdCardId, setCreatedCardId] = useState("");
   const [correctionsSaved, setCorrectionsSaved] = useState(false);
   const [canGenerateFormLink, setCanGenerateFormLink] = useState(false);
@@ -81,6 +106,10 @@ export default function CreateCardPage() {
   const [creatingPublicFormLink, setCreatingPublicFormLink] = useState(false);
   const [publicFormLinkMessage, setPublicFormLinkMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<CardFieldErrors>({});
+  const [checkingExistingCard, setCheckingExistingCard] = useState(false);
+  const [existingCardCheckMessage, setExistingCardCheckMessage] = useState("");
+  const [existingCardCheckError, setExistingCardCheckError] = useState("");
+  const duplicateEmailCheckId = useRef(0);
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState("");
   const countryPickerRef = useRef<HTMLDivElement>(null);
@@ -206,8 +235,83 @@ export default function CreateCardPage() {
     void loadForm();
   }, []);
 
+  function openExistingCard(card: DuplicatePublicCard) {
+    const whatsappNumber = card.whatsappNumber ?? "";
+    const whatsappPhone = splitInternationalPhoneNumber(whatsappNumber, card.countryCode || "+91");
+    setCreatedCardId(card.id);
+    setForm((current) => ({
+      ...current,
+      fullName: card.fullName || current.fullName,
+      designation: card.designation || current.designation,
+      countryCode: card.countryCode || current.countryCode,
+      mobile: card.mobile || current.mobile,
+      whatsappCountryCode: whatsappPhone.countryCode,
+      whatsappMobile: whatsappPhone.mobile,
+      whatsappNumber,
+      email: card.email || current.email,
+      address: card.address || current.address,
+      linkedin: card.linkedin || current.linkedin,
+      linkedinName: card.linkedinName || "",
+      logoData: card.logoData || current.logoData,
+    }));
+    setSelectedLocationId(
+      locations.find((location) => location.officeLocation === card.address)?.id || ""
+    );
+    setPublicCardCreated(true);
+    setExistingCardFound(true);
+    setShowPublicPreview(false);
+    setError("");
+    setCorrectionsSaved(false);
+  }
+
+  async function checkExistingCardByEmail(email: string) {
+    const normalizedEmail = email.trim();
+    if (!publicFormIdentifier || publicCardCreated || validateCardField("email", normalizedEmail)) return;
+
+    const checkId = ++duplicateEmailCheckId.current;
+    setCheckingExistingCard(true);
+    setExistingCardCheckMessage("");
+    setExistingCardCheckError("");
+    try {
+      const response = await fetch(
+        `/api/public/card-form/${encodeURIComponent(publicFormIdentifier)}/check-email?email=${encodeURIComponent(normalizedEmail)}`
+      );
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "message" in result && typeof result.message === "string"
+          ? result.message
+          : "Unable to check for an existing card.";
+        throw new Error(message);
+      }
+      if (checkId !== duplicateEmailCheckId.current) return;
+      if (!result || typeof result !== "object" || !("duplicateCard" in result)) {
+        throw new Error("Existing card check response is invalid.");
+      }
+      if (result.duplicateCard === null) {
+        setExistingCardCheckMessage("No card found with this email. Continue filling in your details.");
+        return;
+      }
+      if (!isDuplicatePublicCard(result.duplicateCard)) {
+        throw new Error("Existing card details are invalid.");
+      }
+      openExistingCard(result.duplicateCard);
+    } catch (checkError) {
+      if (checkId === duplicateEmailCheckId.current) {
+        setExistingCardCheckError(checkError instanceof Error ? checkError.message : "Unable to check for an existing card.");
+      }
+    } finally {
+      if (checkId === duplicateEmailCheckId.current) setCheckingExistingCard(false);
+    }
+  }
+
   function update(field: keyof typeof initialForm, value: string) {
     if (field === "company" || field === "website") return;
+    if (field === "email") {
+      duplicateEmailCheckId.current += 1;
+      setCheckingExistingCard(false);
+      setExistingCardCheckMessage("");
+      setExistingCardCheckError("");
+    }
     if (field === "fullName") {
       value = value.replace(/[^\p{L}\p{M} ]/gu, "");
     }
@@ -358,32 +462,9 @@ export default function CreateCardPage() {
       );
       const result = await response.json();
       if (publicFormIdentifier && response.status === 409 && result?.duplicateCard) {
-        const card = result.duplicateCard;
-        const whatsappNumber = typeof card.whatsappNumber === "string" ? card.whatsappNumber : "";
-        const whatsappPhone = splitInternationalPhoneNumber(whatsappNumber, card.countryCode || "+91");
-        setCreatedCardId(card.id);
-        setForm((current) => ({
-          ...current,
-          fullName: card.fullName || current.fullName,
-          designation: card.designation || current.designation,
-          countryCode: card.countryCode || current.countryCode,
-          mobile: card.mobile || current.mobile,
-          whatsappCountryCode: whatsappPhone.countryCode,
-          whatsappMobile: whatsappPhone.mobile,
-          whatsappNumber,
-          email: card.email || current.email,
-          address: card.address || current.address,
-          linkedin: card.linkedin || current.linkedin,
-          linkedinName: card.linkedinName || "",
-          logoData: card.logoData || current.logoData,
-        }));
-        setSelectedLocationId(
-          locations.find((location) => location.officeLocation === card.address)?.id || ""
-        );
-        setPublicCardCreated(true);
+        if (!isDuplicatePublicCard(result.duplicateCard)) throw new Error("Existing card details are invalid.");
+        openExistingCard(result.duplicateCard);
         setLoading(false);
-        setError("");
-        setCorrectionsSaved(false);
         return;
       }
       if (!response.ok) throw new Error(result.message || "Unable to create card.");
@@ -485,6 +566,10 @@ export default function CreateCardPage() {
     { key: "linkedin", label: "LinkedIn profile", placeholder: "https://linkedin.com/in/username", icon: Linkedin, type: "url", maxLength: 2048 },
     { key: "linkedinName", label: "LinkedIn display name", placeholder: "Name shown on LinkedIn", icon: Linkedin, maxLength: 100 },
   ];
+  const publicCardHeading = existingCardFound ? "Card already exists" : "Your card is created!";
+  const publicCardDescription = existingCardFound
+    ? "A card with this email already exists. Review its details and make changes below."
+    : `Your card has been saved successfully in ${form.company}.`;
 
   return (
     <div className={isCanvas || publicFormIdentifier ? "min-h-screen bg-slate-50" : "flex min-h-screen flex-col md:flex-row"}>
@@ -494,8 +579,8 @@ export default function CreateCardPage() {
           {publicFormIdentifier ? (
             <header className="mb-5">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Digital card form</p>
-              <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{publicCardCreated ? "Your card is created!" : "Create your digital card"}</h1>
-              <p className="mt-2 text-sm text-slate-500">{publicCardCreated ? `Your card has been saved successfully in ${form.company}.` : `Fill in your details and review the card before confirming its creation in ${form.company}.`}</p>
+              <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{publicCardCreated ? publicCardHeading : "Create your digital card"}</h1>
+              <p className="mt-2 text-sm text-slate-500">{publicCardCreated ? publicCardDescription : `Fill in your details and review the card before confirming its creation in ${form.company}.`}</p>
             </header>
           ) : !isCanvas && routeModeResolved && <header className="mb-5">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Card setup</p>
@@ -861,7 +946,11 @@ export default function CreateCardPage() {
                     <input
                       id={field.key}
                       aria-invalid={Boolean(fieldError)}
-                      aria-describedby={fieldError ? `${field.key}-error` : undefined}
+                      aria-describedby={[
+                        fieldError ? `${field.key}-error` : "",
+                        field.key === "email" && publicFormIdentifier ? "email-existing-card-status" : "",
+                        field.key === "email" && publicFormIdentifier && existingCardCheckError ? "email-existing-card-error" : "",
+                      ].filter(Boolean).join(" ") || undefined}
                       className={`w-full bg-transparent px-3 py-3 text-sm outline-none focus:outline-none placeholder:text-slate-400 ${isFixed ? "cursor-not-allowed text-slate-600" : ""}`}
                       type={field.type || "text"}
                       required={field.required}
@@ -869,11 +958,23 @@ export default function CreateCardPage() {
                       maxLength={field.maxLength}
                       value={form[field.key]}
                       onChange={(event) => update(field.key, event.target.value)}
-                      onBlur={(event) => setFieldErrors((current) => ({ ...current, [field.key]: validateCardField(field.key, event.target.value) }))}
+                      onBlur={(event) => {
+                        const value = event.currentTarget.value;
+                        setFieldErrors((current) => ({ ...current, [field.key]: validateCardField(field.key, value) }));
+                        if (field.key === "email" && publicFormIdentifier) void checkExistingCardByEmail(value);
+                      }}
                       placeholder={field.placeholder}
                     />
                   </div>
                   {fieldError && <span id={`${field.key}-error`} className="mt-1 block text-xs text-red-600">{fieldError}</span>}
+                  {field.key === "email" && publicFormIdentifier && (
+                    <span id="email-existing-card-status" role="status" className="mt-1 block text-xs text-slate-500">
+                      {checkingExistingCard ? "Checking for an existing card..." : existingCardCheckMessage}
+                    </span>
+                  )}
+                  {field.key === "email" && publicFormIdentifier && existingCardCheckError && (
+                    <span id="email-existing-card-error" role="alert" className="mt-1 block text-xs text-red-600">{existingCardCheckError}</span>
+                  )}
                   {field.helper && <span className="mt-1 block text-xs leading-5 text-slate-500">{field.helper}</span>}
                 </label>;
               })}

@@ -7,6 +7,7 @@ import EnquiryForm from "@/components/EnquiryForm";
 import CompanyProfilePrint from "@/components/CompanyProfilePrint";
 import CompanyPreviewDetailsEditor from "@/components/CompanyPreviewDetailsEditor";
 import {
+  DEFAULT_COMPANY_BROCHURE_URL,
   getCompanyCustomTabFieldContent,
   getCompanyPreviewTabOrder,
   isCompanyPreviewTabHidden,
@@ -39,6 +40,7 @@ export default function CompanyProfile({
   const [activeSlide, setActiveSlide] = useState(() => getCompanyPreviewTabOrder(preview)[0] ?? "about");
   const visibleServices = preview.services.items.filter((service) => service.title || service.description || service.image);
   const customTabs = preview.customTabs ?? [];
+  const brochureUrl = preview.brochureUrl ?? DEFAULT_COMPANY_BROCHURE_URL;
   const tabs: ProfileTab[] = getCompanyPreviewTabOrder(preview).flatMap((id): ProfileTab[] => {
     if (isCompanyPreviewTabHidden(preview, id)) return [];
     if (id === "about") return [{ id, label: preview.tabs.about, kind: "about" as const }];
@@ -68,10 +70,20 @@ export default function CompanyProfile({
   return (
     <>
     <section aria-label="Company information" className="company-profile-section mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {canEditPreview && <div className="flex justify-end border-b border-slate-200 px-4 py-2">
-        <button type="button" onClick={() => setIsEditingPreview(true)} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
-          <Pencil size={15} />Edit preview
-        </button>
+      {(brochureUrl || canEditPreview) && <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
+        {brochureUrl && <a
+          href={brochureUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${canEditPreview ? "" : "ml-auto"}`}
+        >
+          Brochure<ArrowUpRight size={15} aria-hidden="true" />
+        </a>}
+        {canEditPreview && (
+          <button type="button" onClick={() => setIsEditingPreview(true)} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+            <Pencil size={15} />Edit preview
+          </button>
+        )}
       </div>}
       {tabs.length > 0 && <nav aria-label="Company information slides" className="company-profile-tabs flex overflow-x-auto border-b border-slate-200 bg-slate-50/70 px-4">
         {tabs.map((label) => (
@@ -101,13 +113,28 @@ export default function CompanyProfile({
               {preview.about.description && <p className="company-brand-text mt-3 whitespace-pre-line text-sm leading-6">{preview.about.description}</p>}
             </header>
 
-            {preview.about.metrics.length > 0 && <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-              {preview.about.metrics.map((metric) => (
-                <div key={metric.id} className="px-4 py-4">
+            {preview.about.metrics.length > 0 && <div className="relative grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+              {preview.about.metrics.map((metric, index) => (
+                <div key={metric.id} className={`px-3 py-4 sm:px-4 ${index === 1 ? "min-h-[104px] pr-14 sm:min-h-[120px] sm:pr-16" : ""}`}>
                   <p className="company-brand-text text-2xl font-semibold tracking-tight">{metric.value}</p>
                   <p className="company-brand-text-muted mt-1 text-xs leading-5">{metric.label}</p>
                 </div>
               ))}
+              {preview.about.metrics.length > 1 && <a
+                href="https://www.greatplacetowork.in/great/company/brihaspathi-technologies-limited/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="View Brihaspathi Technologies Limited on Great Place to Work"
+                className="absolute right-0 top-0 w-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700 sm:w-12"
+              >
+                <Image
+                  src="/great-place-to-work-badge.svg"
+                  alt="Great Place to Work Certified, India, August 2026 to August 2027"
+                  width={70}
+                  height={120}
+                  className="h-auto w-full object-contain"
+                />
+              </a>}
             </div>}
 
             <div className="grid gap-4">

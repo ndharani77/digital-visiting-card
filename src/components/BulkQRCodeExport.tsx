@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { VisitingCard } from "@/lib/types";
-import { getCardQrPath } from "@/lib/card-slug";
+import { getCardQrUrl } from "@/lib/card-slug";
 
 type ExportWritable = {
   write(data: Blob): Promise<void>;
@@ -372,7 +372,7 @@ export default function BulkQRCodeExport() {
 
       <div ref={qrContainer} aria-hidden="true" className="pointer-events-none fixed -left-[2000px] top-0">
         {qrCards.map((card) => (
-          <QRCodeSVG key={card.id} value={`${window.location.origin}${getCardQrPath(card)}`} size={1024} level="H" includeMargin />
+          <QRCodeSVG key={card.id} value={getCardQrUrl(card, window.location.origin)} size={1024} level="H" includeMargin />
         ))}
       </div>
     </>

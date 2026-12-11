@@ -87,6 +87,7 @@ export type JsonActivityLog = {
 
 export type JsonPlatformState = {
   version: 3;
+  platformSettings?: { superAdminSidebarLogoData: string };
   companies: CompanyRecord[];
   publicCardFormIds?: Record<string, string>;
   publicCardFormTokenHashes?: Record<string, string>;
@@ -237,6 +238,7 @@ async function createInitialState(): Promise<JsonPlatformState> {
 
   return {
     version: 3,
+    platformSettings: undefined,
     companies: [company],
     branches: [],
     employees: [...employees.values()],
@@ -434,6 +436,14 @@ async function loadState(): Promise<JsonPlatformState> {
 
   const migrated: JsonPlatformState = {
     version: 3,
+    platformSettings:
+      source.platformSettings &&
+      typeof source.platformSettings === "object" &&
+      !Array.isArray(source.platformSettings) &&
+      "superAdminSidebarLogoData" in source.platformSettings &&
+      typeof source.platformSettings.superAdminSidebarLogoData === "string"
+        ? { superAdminSidebarLogoData: source.platformSettings.superAdminSidebarLogoData }
+        : undefined,
     companies: source.companies as CompanyRecord[],
     publicCardFormIds:
       source.publicCardFormIds &&

@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Power, Trash2, X } from "lucide-react";
+import { Copy, LoaderCircle, Power, Save, Trash2, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import QRCodeDownloads from "@/components/QRCodeDownloads";
 import VisitingCardFace from "@/components/VisitingCardFace";
 import type { UserRole, VisitingCard } from "@/lib/types";
-import { getCardPreviewPath, getCardQrPath } from "@/lib/card-slug";
+import { getCardPreviewPath, getCardQrUrl, isValidQrDestinationUrl } from "@/lib/card-slug";
 
 export default function CardPreviewDrawer({
   card,
@@ -25,8 +25,13 @@ export default function CardPreviewDrawer({
   const previewHistoryPathRef = useRef<string | null>(null);
   const hasPreviewHistoryEntryRef = useRef(false);
   const onCloseRef = useRef(onClose);
+  const copiedMessageTimeout = useRef<number | null>(null);
   const [isActive, setIsActive] = useState(card.isActive);
   const [qrUrl, setQrUrl] = useState("");
+  const [qrDestinationDraft, setQrDestinationDraft] = useState("");
+  const [savingQrDestination, setSavingQrDestination] = useState(false);
+  const [qrDestinationError, setQrDestinationError] = useState("");
+  const [qrDestinationMessage, setQrDestinationMessage] = useState("");
   const [previewHeight, setPreviewHeight] = useState<number | null>(null);
   const [frameLoaded, setFrameLoaded] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -88,7 +93,9 @@ export default function CardPreviewDrawer({
   }, []);
 
   useEffect(() => {
-    setQrUrl(`${window.location.origin}${getCardQrPath(card)}`);
+    const qrUrl = getCardQrUrl(card, window.location.origin);
+    setQrUrl(qrUrl);
+    setQrDestinationDraft(card.qrDestinationUrl || qrUrl);
   }, [card]);
 
   useEffect(() => {
@@ -101,6 +108,7 @@ export default function CardPreviewDrawer({
       previewMutationObserverRef.current?.disconnect();
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousRootOverflow;
+      if (copiedMessageTimeout.current !== null) window.clearTimeout(copiedMessageTimeout.current);
     };
   }, []);
 
@@ -226,6 +234,86 @@ export default function CardPreviewDrawer({
     }
   }
 
+  async function saveQrDestination(destination: string): Promise<string | null> {
+    const normalizedDestination = destination.trim();
+    if (!isValidQrDestinationUrl(normalizedDestination)) {
+      setQrDestinationError("Enter a valid HTTP or HTTPS destination URL.");
+      return null;
+    }
+    if (normalizedDestination === qrUrl) return normalizedDestination;
+
+    setSavingQrDestination(true);
+    setQrDestinationError("");
+    setQrDestinationMessage("");
+    try {
+      const response = await fetch(`/api/cards/${encodeURIComponent(card.id)}/qr-destination`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ qrDestinationUrl: normalizedDestination }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "message" in result && typeof result.message === "string"
+          ? result.message
+          : "Unable to update QR destination.";
+        throw new Error(message);
+      }
+      if (!result || typeof result !== "object" || !("qrDestinationUrl" in result) ||
+          !isValidQrDestinationUrl(result.qrDestinationUrl)) {
+        throw new Error("QR destination response is invalid.");
+      }
+      setQrUrl(getCardQrUrl(card, window.location.origin));
+      setQrDestinationDraft(result.qrDestinationUrl);
+      setQrDestinationMessage("QR destination saved.");
+      router.refresh();
+      return result.qrDestinationUrl;
+    } catch (saveError) {
+      setQrDestinationError(saveError instanceof Error ? saveError.message : "Unable to update QR destination.");
+      return null;
+    } finally {
+      setSavingQrDestination(false);
+    }
+  }
+
+  async function copyQrDestination() {
+    setQrDestinationError("");
+    let destination = qrDestinationDraft.trim();
+    if (!isValidQrDestinationUrl(destination)) {
+      setQrDestinationError("Enter a valid HTTP or HTTPS destination URL.");
+      return;
+    }
+    if (destination !== qrUrl) {
+      const savedDestination = await saveQrDestination(destination);
+      if (!savedDestination) return;
+      destination = savedDestination;
+    }
+
+    try {
+      try {
+        await navigator.clipboard.writeText(destination);
+      } catch {
+        const input = document.createElement("textarea");
+        input.value = destination;
+        input.setAttribute("readonly", "");
+        input.style.position = "fixed";
+        input.style.opacity = "0";
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand("copy");
+        input.remove();
+        if (!copied) throw new Error("The QR destination was saved, but could not be copied.");
+      }
+      if (copiedMessageTimeout.current !== null) window.clearTimeout(copiedMessageTimeout.current);
+      setQrDestinationMessage("Copied!");
+      copiedMessageTimeout.current = window.setTimeout(() => {
+        setQrDestinationMessage("");
+        copiedMessageTimeout.current = null;
+      }, 1000);
+    } catch (copyError) {
+      setQrDestinationError(copyError instanceof Error ? copyError.message : "Unable to copy the QR destination.");
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/45">
       <button
@@ -287,11 +375,57 @@ export default function CardPreviewDrawer({
             <h3 className="text-base font-semibold text-slate-900">Card QR code</h3>
             <p className="mt-1 text-center text-sm text-slate-600">
               {isActive
-                ? `Scan to open ${card.fullName}'s digital visiting card.`
-                : "This QR code will work after the card is activated."}
+                ? "Scan to open the destination configured for this QR code."
+                : card.qrDestinationUrl
+                  ? "This card is inactive; its custom QR destination may still be accessible."
+                  : "This QR code will work after the card is activated."}
             </p>
             <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
               <QRCodeSVG value={qrUrl} size={180} level="H" includeMargin title={`QR code for ${card.fullName}`} />
+            </div>
+            <div className="mt-4 w-full max-w-[500px]">
+              <label htmlFor="card-qr-destination" className="mb-1.5 block text-left text-xs font-semibold text-slate-700">
+                QR destination
+              </label>
+              <div className="flex items-center rounded-xl border border-slate-200 bg-white shadow-sm focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/10">
+                <input
+                  id="card-qr-destination"
+                  type="url"
+                  required
+                  maxLength={2048}
+                  value={qrDestinationDraft}
+                  onChange={(event) => {
+                    setQrDestinationDraft(event.target.value);
+                    setQrDestinationError("");
+                    setQrDestinationMessage("");
+                  }}
+                  aria-describedby={qrDestinationError ? "card-qr-destination-error" : undefined}
+                  className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-left text-sm text-slate-800 outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={savingQrDestination || !qrDestinationDraft.trim()}
+                  onClick={() => { void copyQrDestination(); }}
+                  aria-label="Save and copy QR destination"
+                  title="Save and copy QR destination"
+                  className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingQrDestination ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}
+                </button>
+              </div>
+              {qrDestinationError && <p id="card-qr-destination-error" role="alert" className="mt-1.5 text-left text-xs text-red-600">{qrDestinationError}</p>}
+              {qrDestinationMessage && <p role="status" className="mt-1.5 text-left text-xs text-emerald-700">{qrDestinationMessage}</p>}
+              {qrDestinationDraft.trim() !== qrUrl && (
+                <button
+                  type="button"
+                  disabled={savingQrDestination}
+                  onClick={() => { void saveQrDestination(qrDestinationDraft); }}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60"
+                >
+                  <Save size={14} aria-hidden="true" />
+                  {savingQrDestination ? "Saving destination..." : "Save destination"}
+                </button>
+              )}
             </div>
             <QRCodeDownloads name={card.fullName} value={qrUrl} className="mt-4" />
           </section>

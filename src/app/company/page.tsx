@@ -5,7 +5,11 @@ import { Building2, Crop, Globe, ImagePlus, Save, Trash2 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
 import CompanyPreviewDetailsEditor from "@/components/CompanyPreviewDetailsEditor";
 import { DEFAULT_COMPANY, DEFAULT_COMPANY_LOGO, DEFAULT_WEBSITE } from "@/lib/card-defaults";
-import { DEFAULT_COMPANY_PREVIEW, isCompanyPreviewSettings } from "@/lib/company-content";
+import {
+  DEFAULT_COMPANY_BROCHURE_URL,
+  DEFAULT_COMPANY_PREVIEW,
+  isCompanyPreviewSettings,
+} from "@/lib/company-content";
 import { DEFAULT_CARD_APPEARANCE, DEFAULT_COMPANY_THEME, isCardAppearance, isCompanyTheme } from "@/lib/company-theme";
 import type { CompanySettings } from "@/lib/company-settings";
 import VisitingCardFace from "@/components/VisitingCardFace";
@@ -384,6 +388,26 @@ export default function CompanyPage() {
                   <Globe size={17} className="shrink-0 text-slate-400" />
                   <input required type="url" maxLength={2048} value={settings.website} onChange={(event) => setSettings((current) => ({ ...current, website: event.target.value }))} className="w-full bg-transparent px-3 py-3 text-sm outline-none" />
                 </div>
+              </label>
+
+              <label>
+                <span className="mb-2 block text-sm font-semibold text-slate-700">Brochure link</span>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10">
+                  <Globe size={17} className="shrink-0 text-slate-400" />
+                  <input
+                    type="url"
+                    maxLength={2048}
+                    value={settings.preview.brochureUrl ?? ""}
+                    onChange={(event) => setSettings((current) => ({
+                      ...current,
+                      preview: { ...current.preview, brochureUrl: event.target.value },
+                    }))}
+                    placeholder={DEFAULT_COMPANY_BROCHURE_URL}
+                    className="w-full bg-transparent px-3 py-3 text-sm outline-none"
+                    aria-describedby="brochure-link-help"
+                  />
+                </div>
+                <span id="brochure-link-help" className="mt-1 block text-xs text-slate-500">Shown as Brochure on the public company profile. Leave blank to hide it.</span>
               </label>
 
               <label>

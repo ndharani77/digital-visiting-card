@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS cards (
   view_count INTEGER NOT NULL DEFAULT 0,
   branch_id UUID REFERENCES branches(id) ON DELETE SET NULL,
   preview JSONB,
+  qr_destination_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   FOREIGN KEY (company_id, employee_id)
     REFERENCES employees (company_id, id)
@@ -135,6 +136,7 @@ ALTER TABLE cards ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS logo_data TEXT NOT NULL DEFAULT '';
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS view_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS whatsapp_number VARCHAR(30) NOT NULL DEFAULT '';
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS qr_destination_url TEXT;
 
 UPDATE cards c
 SET logo_data = co.logo_data

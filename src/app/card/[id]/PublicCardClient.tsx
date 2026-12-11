@@ -6,7 +6,7 @@ import { Globe, LoaderCircle, Mail, MapPin, Phone, Linkedin, MessageCircle, Shar
 import VisitingCardFace from "@/components/VisitingCardFace";
 import CountryCallingCodePicker from "@/components/CountryCallingCodePicker";
 import type { VisitingCard } from "@/lib/types";
-import { getCardPreviewPath, getCardQrPath } from "@/lib/card-slug";
+import { getCardPreviewPath, getCardQrPath, getCardQrUrl } from "@/lib/card-slug";
 import { createVCard } from "@/lib/vcard";
 import { normalizeWhatsAppNumber, validateCardFields, type CardFieldErrors } from "@/lib/card-validation";
 import { countryCodes, countryFlag, splitInternationalPhoneNumber } from "@/lib/country-calling-codes";
@@ -320,7 +320,7 @@ export default function PublicCardClient({
       };
       setCard(updatedCard);
       const updatedQrPath = getCardQrPath(updatedCard);
-      setQrUrl(`${window.location.origin}${updatedQrPath}`);
+      setQrUrl(getCardQrUrl(updatedCard, window.location.origin));
       window.history.replaceState(
         window.history.state,
         "",

@@ -28,7 +28,8 @@ export default function WorkspaceHeader() {
           user.role === "COMPANY_ADMIN" ||
           (user.role === "SUPER_ADMIN" && "activeCompanyId" in session && Boolean(session.activeCompanyId))
         );
-        setSettingsHref(hasCompanyWorkspace ? "/settings" : "/change-password");
+        const isSuperAdmin = "role" in user && user.role === "SUPER_ADMIN";
+        setSettingsHref(hasCompanyWorkspace || isSuperAdmin ? "/settings" : "/change-password");
       } catch (error) {
         console.error("Unable to load workspace header account details.", error);
       }

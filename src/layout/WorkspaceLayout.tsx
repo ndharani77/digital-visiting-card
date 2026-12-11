@@ -12,14 +12,15 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const publicCardRoute = /^\/card\/[^/]+\/?$/.test(pathname);
   const publicCardFormRoute = /^\/f\/[^/]+\/?$/.test(pathname);
   const [authenticatedCardPath, setAuthenticatedCardPath] = useState<string | null>(null);
-  const [cardRouteMode, setCardRouteMode] = useState<{ pathname: string; previewOnly: boolean } | null>(null);
+  const [cardRouteMode, setCardRouteMode] = useState<{ pathname: string; publicOnly: boolean } | null>(null);
   const [cardFormMode, setCardFormMode] = useState<{ pathname: string; canvas: boolean } | null>(null);
   const [cardPreviewCanvas, setCardPreviewCanvas] = useState<{ pathname: string; returnPath: string } | null>(null);
 
   useEffect(() => {
     setCardRouteMode({
       pathname,
-      previewOnly: publicCardRoute && new URLSearchParams(window.location.search).get("source") === "preview",
+      publicOnly: publicCardRoute &&
+        ["preview", "qr"].includes(new URLSearchParams(window.location.search).get("source") ?? ""),
     });
   }, [pathname, publicCardRoute]);
 
@@ -52,13 +53,13 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   const cardRouteModeResolved = !publicCardRoute || cardRouteMode?.pathname === pathname;
-  const previewOnlyCardRoute = publicCardRoute &&
+  const publicOnlyCardRoute = publicCardRoute &&
     cardRouteMode?.pathname === pathname &&
-    cardRouteMode.previewOnly;
+    cardRouteMode.publicOnly;
   const isCardPreviewCanvas = publicCardRoute && cardPreviewCanvas?.pathname === pathname;
 
   useEffect(() => {
-    if (!publicCardRoute || !cardRouteModeResolved || previewOnlyCardRoute) return;
+    if (!publicCardRoute || !cardRouteModeResolved || publicOnlyCardRoute) return;
     let cancelled = false;
 
     async function checkCardPreviewSession() {
@@ -76,7 +77,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [pathname, publicCardRoute, cardRouteModeResolved, previewOnlyCardRoute]);
+  }, [pathname, publicCardRoute, cardRouteModeResolved, publicOnlyCardRoute]);
 
   const isCardFormRoute = pathname === "/create-card";
   const cardFormModeResolved = !isCardFormRoute || cardFormMode?.pathname === pathname;
@@ -85,7 +86,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
     (pathname !== "/login" && !publicCardFormRoute && cardFormModeResolved && !canvasCardForm &&
       (!publicCardRoute || (
         cardRouteModeResolved &&
-        !previewOnlyCardRoute &&
+        !publicOnlyCardRoute &&
         authenticatedCardPath === pathname
       )));
   const showWorkspaceHeader = !publicCardRoute || isCardPreviewCanvas;

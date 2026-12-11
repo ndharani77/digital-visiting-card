@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="70" height="120" viewBox="0 0 70 120" role="img" aria-labelledby="badge-title">
+  <title id="badge-title">Great Place to Work Certified, August 2026 to August 2027, India</title>
+  <path fill="#f5232d" d="M1 1h68v73H1z"/>
+  <path fill="#0b2865" d="M1 74h68v34L35 119 1 108z"/>
+  <text x="5" y="18" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700">Great</text>
+  <text x="5" y="34" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700">Place</text>
+  <text x="5" y="50" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700">To</text>
+  <text x="5" y="66" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700">Work</text>
+  <text x="60" y="70" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="5">®</text>
+  <text x="6" y="89" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700">Certified</text>
+  <path d="M5 93h60" stroke="#fff" stroke-width=".7" opacity=".8"/>
+  <text x="35" y="101" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="6.3" text-anchor="middle">AUG 2026 - AUG 2027</text>
+  <text x="35" y="112" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="8" font-weight="700" text-anchor="middle">INDIA</text>
+</svg>

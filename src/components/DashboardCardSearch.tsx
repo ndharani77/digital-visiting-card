@@ -103,46 +103,66 @@ export default function DashboardCardSearch({
   const searchPlaceholder = role === "EMPLOYEE"
     ? "Search your card by name or contact details"
     : "Search by name, designation, company, email, or phone";
+  const searchStatus = normalizedQuery
+    ? "Matching cards"
+    : locationFilter !== "all"
+      ? "Filtered cards"
+      : "Recents";
+  const SearchStatusIcon = normalizedQuery ? Search : locationFilter !== "all" ? MapPin : Clock3;
   return (
     <>
-      <div className="dashboard-card-search mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.04]">
-        <section className="min-w-0 flex-1 basis-60">
-          <label htmlFor="card-search" className="sr-only">Search visiting cards</label>
-          <div className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 transition-colors focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10">
-            <Search size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
-            <input
-              id="card-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={searchPlaceholder}
-              className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
-            />
-          </div>
-        </section>
-        {locationOptions.length > 0 && (
-          <label className="relative min-w-[180px] flex-1 basis-44 text-sm font-medium text-slate-700 sm:flex-none">
-            <span className="sr-only">Filter by location</span>
-            <select
-              aria-label="Filter by location"
-              value={locationFilter}
-              onChange={(event) => setLocationFilter(event.target.value)}
-              className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-9 text-sm font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
-            >
-              <option value="all">All locations</option>
-              {locationOptions.map((location) => (
-                <option key={`${location.id}-${location.officeLocation}`} value={location.officeLocation.trim().toLowerCase()}>
-                  {location.name}
-                </option>
-              ))}
-            </select>
-            <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+      <div className="dashboard-card-search mb-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-900/[0.04]">
+        <div className={`grid items-end gap-3 ${locationOptions.length > 0 ? "md:grid-cols-[minmax(0,1.8fr)_minmax(145px,0.65fr)_minmax(120px,0.4fr)]" : "md:grid-cols-[minmax(0,1fr)_minmax(128px,0.25fr)]"}`}>
+          <label htmlFor="card-search" className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600">Search cards</span>
+            <div className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 shadow-sm transition-colors focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/10">
+              <Search size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
+              <input
+                id="card-search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={searchPlaceholder}
+                className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              />
+            </div>
           </label>
-        )}
-        <div aria-label="Recent cards" className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl border border-blue-100 bg-blue-50 px-4 text-sm font-semibold text-blue-700">
-          <Clock3 size={16} aria-hidden="true" />
-          Recent cards
+          {locationOptions.length > 0 && (
+            <label className="block min-w-0 text-sm font-medium text-slate-700">
+              <span className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600">Location</span>
+              <span className="relative block">
+                <select
+                  aria-label="Filter by location"
+                  value={locationFilter}
+                  onChange={(event) => setLocationFilter(event.target.value)}
+                  className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-8 text-sm font-medium text-slate-700 outline-none shadow-sm transition-colors hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                >
+                  <option value="all">All locations</option>
+                  {locationOptions.map((location) => (
+                    <option key={`${location.id}-${location.officeLocation}`} value={location.officeLocation.trim().toLowerCase()}>
+                      {location.name}
+                    </option>
+                  ))}
+                </select>
+                <MapPin size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              </span>
+            </label>
+          )}
+          <div className="block min-w-0">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-600">Results</span>
+            <div role="status" aria-label={`${searchStatus}: ${matchingCards.length}`} className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-blue-700 shadow-sm">
+                <SearchStatusIcon size={14} aria-hidden="true" />
+              </span>
+              <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                <span className="truncate whitespace-nowrap text-xs font-semibold text-slate-700">{searchStatus}</span>
+                <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-blue-50 px-1.5 text-xs font-semibold tabular-nums text-blue-700">
+                  {matchingCards.length}
+                </span>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 

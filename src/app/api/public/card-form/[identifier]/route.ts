@@ -78,14 +78,11 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const duplicateCard = await findDuplicatePublicCard(identifier, {
-      fullName: String(input.fullName).trim(),
-      countryCode: String(input.countryCode).trim(),
-      mobile: String(input.mobile).trim(),
       email: String(input.email).trim(),
     });
     if (duplicateCard) {
       return NextResponse.json({
-        message: "A card with this name, phone number, or email already exists.",
+        message: "A card with this email already exists.",
         duplicateCard,
       }, { status: 409 });
     }

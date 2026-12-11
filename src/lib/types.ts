@@ -5,6 +5,7 @@ export type UserRole = "SUPER_ADMIN" | "COMPANY_ADMIN" | "EMPLOYEE";
 export type VisitingCard = {
   id: string;
   publicSlug?: string;
+  qrDestinationUrl?: string;
   companyId?: string;
   employeeId?: string;
   branchId?: string;

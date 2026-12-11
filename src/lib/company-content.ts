@@ -43,6 +43,8 @@ export type CompanyCustomTab = {
   fields: CompanyCustomTabField[];
 };
 
+export const DEFAULT_COMPANY_BROCHURE_URL = "https://brihaspathi.com/brihaspathi_brochure";
+
 export function getCompanyCustomTabFieldContent(field: CompanyCustomTabField) {
   return {
     heading: field.type === "heading" ? field.content : field.title ?? "",
@@ -53,6 +55,7 @@ export function getCompanyCustomTabFieldContent(field: CompanyCustomTabField) {
 
 export type CompanyPreviewSettings = {
   whatsappMessage: string;
+  brochureUrl?: string;
   labels: {
     call: string;
     addContact: string;
@@ -101,6 +104,7 @@ export type CompanyPreviewSettings = {
 
 export const DEFAULT_COMPANY_PREVIEW: CompanyPreviewSettings = {
   whatsappMessage: "Hi {name},\n\nI came across your digital visiting card and would like to connect with you. Looking forward to speaking with you.",
+  brochureUrl: DEFAULT_COMPANY_BROCHURE_URL,
   labels: {
     call: "Call",
     addContact: "Contact",
@@ -229,6 +233,7 @@ export function mergeCardPreviewWithCompanyDefaults(
   return {
     ...companyPreview,
     ...cardPreview,
+    brochureUrl: companyPreview.brochureUrl ?? DEFAULT_COMPANY_BROCHURE_URL,
     tabs: {
       ...companyPreview.tabs,
       ...cardPreview.tabs,
@@ -299,6 +304,7 @@ function isLink(value: unknown) {
 export function isCompanyPreviewSettings(value: unknown): value is CompanyPreviewSettings {
   if (!isRecord(value) || !isRecord(value.labels) || !isRecord(value.tabs) || !isRecord(value.about) || !isRecord(value.services) || !isRecord(value.enquiry)) return false;
   if (value.cardServicesOverride !== undefined && typeof value.cardServicesOverride !== "boolean") return false;
+  if (value.brochureUrl !== undefined && !isLink(value.brochureUrl)) return false;
   const customTabs = value.customTabs;
   if (customTabs !== undefined && (
     !Array.isArray(customTabs) ||

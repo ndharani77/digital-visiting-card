@@ -26,6 +26,8 @@ const localeLabels: Record<AppLocale, string> = {
   te: "language.telugu",
 };
 
+const DEFAULT_SUPERADMIN_SIDEBAR_LOGO = "/brihaspathi-sidebar-logo.svg";
+
 function responseMessage(value: unknown, fallback: string) {
   return value && typeof value === "object" && "message" in value && typeof value.message === "string"
     ? value.message
@@ -47,16 +49,23 @@ function isUserPreferences(value: unknown): value is UserPreferences {
 export default function CompanySettingsPage() {
   const [companyName, setCompanyName] = useState("");
   const [logoData, setLogoData] = useState("");
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [hasCompanyWorkspace, setHasCompanyWorkspace] = useState(false);
+  const [superAdminSidebarLogo, setSuperAdminSidebarLogo] = useState(DEFAULT_SUPERADMIN_SIDEBAR_LOGO);
   const [theme, setTheme] = useState<CompanyTheme>(DEFAULT_COMPANY_THEME);
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_USER_PREFERENCES);
   const [brandingLoading, setBrandingLoading] = useState(true);
   const [preferencesLoading, setPreferencesLoading] = useState(true);
+  const [superAdminLogoLoading, setSuperAdminLogoLoading] = useState(true);
   const [savingBranding, setSavingBranding] = useState(false);
   const [savingPreferences, setSavingPreferences] = useState(false);
+  const [savingSuperAdminLogo, setSavingSuperAdminLogo] = useState(false);
   const [brandingError, setBrandingError] = useState("");
   const [preferencesError, setPreferencesError] = useState("");
+  const [superAdminLogoError, setSuperAdminLogoError] = useState("");
   const [brandingMessage, setBrandingMessage] = useState("");
   const [preferencesMessage, setPreferencesMessage] = useState("");
+  const [superAdminLogoMessage, setSuperAdminLogoMessage] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -73,35 +82,52 @@ export default function CompanySettingsPage() {
           window.location.assign("/change-password");
           return;
         }
-        const hasCompanyWorkspace = session.user?.role === "COMPANY_ADMIN" ||
+        const platformAdmin = session.user?.role === "SUPER_ADMIN";
+        const companyWorkspace = session.user?.role === "COMPANY_ADMIN" ||
           (session.user?.role === "SUPER_ADMIN" && Boolean(session.activeCompanyId));
-        if (!hasCompanyWorkspace) {
+        if (!companyWorkspace && !platformAdmin) {
           window.location.assign("/");
           return;
         }
+        if (!cancelled) {
+          setIsSuperAdmin(platformAdmin);
+          setHasCompanyWorkspace(companyWorkspace);
+        }
 
-        const [companyResponse, preferencesResponse] = await Promise.all([
-          fetch("/api/company"),
+        const [companyResponse, preferencesResponse, sidebarLogoResponse] = await Promise.all([
+          companyWorkspace ? fetch("/api/company") : Promise.resolve(null),
           fetch("/api/auth/preferences"),
+          platformAdmin ? fetch("/api/platform/sidebar-logo") : Promise.resolve(null),
         ]);
-        const [companyResult, preferencesResult]: [unknown, unknown] = await Promise.all([
-          companyResponse.json(),
-          preferencesResponse.json(),
-        ]);
-        if (!companyResponse.ok) throw new Error(responseMessage(companyResult, "Unable to load company settings."));
-        if (!companyResult || typeof companyResult !== "object" ||
-            !("companyName" in companyResult) || typeof companyResult.companyName !== "string" ||
-            !("logoData" in companyResult) || typeof companyResult.logoData !== "string" ||
-            !("theme" in companyResult) || !isCompanyTheme(companyResult.theme)) {
-          throw new Error("Company dashboard settings are invalid.");
+        const preferencesResult: unknown = await preferencesResponse.json();
+        if (companyResponse) {
+          const companyResult: unknown = await companyResponse.json();
+          if (!companyResponse.ok) throw new Error(responseMessage(companyResult, "Unable to load company settings."));
+          if (!companyResult || typeof companyResult !== "object" ||
+              !("companyName" in companyResult) || typeof companyResult.companyName !== "string" ||
+              !("logoData" in companyResult) || typeof companyResult.logoData !== "string" ||
+              !("theme" in companyResult) || !isCompanyTheme(companyResult.theme)) {
+            throw new Error("Company dashboard settings are invalid.");
+          }
+          if (!cancelled) {
+            setCompanyName(companyResult.companyName);
+            setLogoData(companyResult.logoData);
+            setTheme(companyResult.theme);
+            document.documentElement.dataset.companyTheme = companyResult.theme;
+          }
         }
         if (!preferencesResponse.ok) throw new Error(responseMessage(preferencesResult, "Unable to load personal preferences."));
         if (!isUserPreferences(preferencesResult)) throw new Error("Personal preferences response is invalid.");
+        if (sidebarLogoResponse) {
+          const sidebarLogoResult: unknown = await sidebarLogoResponse.json();
+          if (!sidebarLogoResponse.ok) throw new Error(responseMessage(sidebarLogoResult, "Unable to load the superadmin sidebar logo."));
+          if (!sidebarLogoResult || typeof sidebarLogoResult !== "object" ||
+              !("sidebarLogoData" in sidebarLogoResult) || typeof sidebarLogoResult.sidebarLogoData !== "string") {
+            throw new Error("Superadmin sidebar logo settings are invalid.");
+          }
+          if (!cancelled) setSuperAdminSidebarLogo(sidebarLogoResult.sidebarLogoData);
+        }
         if (!cancelled) {
-          setCompanyName(companyResult.companyName);
-          setLogoData(companyResult.logoData);
-          setTheme(companyResult.theme);
-          document.documentElement.dataset.companyTheme = companyResult.theme;
           setPreferences(preferencesResult);
           document.documentElement.dataset.displayDensity = preferencesResult.displayDensity;
           document.documentElement.lang = preferencesResult.locale;
@@ -111,11 +137,13 @@ export default function CompanySettingsPage() {
           const message = loadError instanceof Error ? loadError.message : "Unable to load settings.";
           setBrandingError(message);
           setPreferencesError(message);
+          setSuperAdminLogoError(message);
         }
       } finally {
         if (!cancelled) {
           setBrandingLoading(false);
           setPreferencesLoading(false);
+          setSuperAdminLogoLoading(false);
         }
       }
     }
@@ -153,6 +181,67 @@ export default function CompanySettingsPage() {
       setBrandingMessage("");
     } catch (logoError) {
       setBrandingError(logoError instanceof Error ? logoError.message : "Unable to read this logo file.");
+    }
+  }
+
+  async function updateSuperAdminLogo(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setSuperAdminLogoError("Choose a PNG, JPEG, or WebP logo.");
+      return;
+    }
+    if (file.size > 500 * 1024) {
+      setSuperAdminLogoError("Choose a logo no larger than 500 KB.");
+      return;
+    }
+    try {
+      const nextLogo = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result !== "string") {
+            reject(new Error("Unable to read this logo file."));
+            return;
+          }
+          resolve(reader.result);
+        };
+        reader.onerror = () => reject(new Error("Unable to read this logo file."));
+        reader.readAsDataURL(file);
+      });
+      setSuperAdminSidebarLogo(nextLogo);
+      setSuperAdminLogoError("");
+      setSuperAdminLogoMessage("");
+    } catch (logoError) {
+      setSuperAdminLogoError(logoError instanceof Error ? logoError.message : "Unable to read this logo file.");
+    }
+  }
+
+  async function saveSuperAdminLogo() {
+    setSavingSuperAdminLogo(true);
+    setSuperAdminLogoError("");
+    setSuperAdminLogoMessage("");
+    try {
+      const response = await fetch("/api/platform/sidebar-logo", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sidebarLogoData: superAdminSidebarLogo }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) throw new Error(responseMessage(result, "Unable to save the superadmin sidebar logo."));
+      if (!result || typeof result !== "object" ||
+          !("sidebarLogoData" in result) || typeof result.sidebarLogoData !== "string") {
+        throw new Error("Superadmin sidebar logo response is invalid.");
+      }
+      setSuperAdminSidebarLogo(result.sidebarLogoData);
+      window.dispatchEvent(new CustomEvent("superadmin-sidebar-logo-updated", {
+        detail: result.sidebarLogoData,
+      }));
+      setSuperAdminLogoMessage("Superadmin sidebar logo saved.");
+    } catch (saveError) {
+      setSuperAdminLogoError(saveError instanceof Error ? saveError.message : "Unable to save the superadmin sidebar logo.");
+    } finally {
+      setSavingSuperAdminLogo(false);
     }
   }
 
@@ -235,6 +324,7 @@ export default function CompanySettingsPage() {
             <p className="mt-1 text-sm text-slate-500">{t("settings.subtitle")}</p>
           </header>
 
+          {hasCompanyWorkspace && (
           <section aria-labelledby="branding-heading" className="mb-6 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
             <div>
               <div>
@@ -299,6 +389,70 @@ export default function CompanySettingsPage() {
               </button>
             </div>
           </section>
+          )}
+
+          {isSuperAdmin && (
+            <section aria-labelledby="superadmin-logo-heading" className="mb-6 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  <ImagePlus size={21} />
+                </span>
+                <div>
+                  <h2 id="superadmin-logo-heading" className="text-xl font-bold text-slate-950">Superadmin sidebar logo</h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-500">Choose the logo shown in the platform sidebar. This setting is separate from each company&apos;s logo.</p>
+                </div>
+              </div>
+              <div className="mt-5 flex min-h-20 max-w-md items-center justify-center rounded-xl border border-slate-200 bg-white p-3">
+                <Image
+                  src={superAdminSidebarLogo}
+                  alt="Superadmin sidebar logo preview"
+                  width={280}
+                  height={80}
+                  unoptimized
+                  className="max-h-16 w-full object-contain object-left"
+                />
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                  <ImagePlus size={16} />Choose logo
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={superAdminLogoLoading || savingSuperAdminLogo}
+                    onChange={(event) => { void updateSuperAdminLogo(event); }}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={superAdminLogoLoading || savingSuperAdminLogo}
+                  onClick={() => {
+                    setSuperAdminSidebarLogo(DEFAULT_SUPERADMIN_SIDEBAR_LOGO);
+                    setSuperAdminLogoError("");
+                    setSuperAdminLogoMessage("");
+                  }}
+                  className="rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-60"
+                >
+                  Restore default
+                </button>
+                <p className="text-xs text-slate-500">PNG, JPEG, or WebP · maximum 500 KB</p>
+              </div>
+              {superAdminLogoLoading && <p role="status" className="mt-4 text-sm text-slate-500">Loading logo settings...</p>}
+              {superAdminLogoError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{superAdminLogoError}</p>}
+              {superAdminLogoMessage && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{superAdminLogoMessage}</p>}
+              <div className="mt-6 flex justify-end border-t border-slate-100 pt-5">
+                <button
+                  type="button"
+                  onClick={() => void saveSuperAdminLogo()}
+                  disabled={superAdminLogoLoading || savingSuperAdminLogo}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {savingSuperAdminLogo && <LoaderCircle size={17} className="animate-spin" />}
+                  Save sidebar logo
+                </button>
+              </div>
+            </section>
+          )}
 
           <section aria-labelledby="preferences-heading" className="mb-6 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
             <div className="flex items-start gap-3">

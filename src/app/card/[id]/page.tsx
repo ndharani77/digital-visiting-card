@@ -1,8 +1,11 @@
 import PublicCardClient from "./PublicCardClient";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { getPublicCard } from "@/lib/platform-store";
 import { isCompanyPreviewSettings, type CompanyPreviewSettings } from "@/lib/company-content";
 import type { CompanyTheme } from "@/lib/company-theme";
 import type { VisitingCard } from "@/lib/types";
+import { getCardQrPath, isValidQrDestinationUrl } from "@/lib/card-slug";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +68,29 @@ export default async function PublicCardPage({ params, searchParams }: PublicCar
   } catch (error) {
     console.error("Unable to load public visiting card:", error);
     initialError = "Unable to load card.";
+  }
+
+  if (query.source === "qr" && initialCard?.qrDestinationUrl) {
+    if (!isValidQrDestinationUrl(initialCard.qrDestinationUrl)) {
+      initialError = "The configured QR destination is invalid.";
+      initialCard = null;
+    } else {
+      const destination = new URL(initialCard.qrDestinationUrl);
+      const qrPath = getCardQrPath(initialCard).replace(/\/+$/, "");
+      const requestedPath = `/card/${encodeURIComponent(id)}`;
+      const requestHeaders = await headers();
+      const requestHost = requestHeaders.get("x-forwarded-host")?.split(",")[0].trim() ??
+        requestHeaders.get("host");
+      const isCurrentQrDestination = destination.pathname.replace(/\/+$/, "") === requestedPath &&
+        destination.searchParams.get("source") === "qr" &&
+        destination.host.toLowerCase() === requestHost?.toLowerCase();
+      if (
+        (destination.pathname.replace(/\/+$/, "") !== qrPath && !isCurrentQrDestination) ||
+        destination.searchParams.get("source") !== "qr"
+      ) {
+        redirect(initialCard.qrDestinationUrl);
+      }
+    }
   }
 
   return (

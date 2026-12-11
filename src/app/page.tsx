@@ -10,13 +10,13 @@ import {
   Plus,
   QrCode,
   ShieldCheck,
-  Upload,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
 import DashboardCardSearch from "@/components/DashboardCardSearch";
 import CreateCardDrawerButton from "@/components/CreateCardDrawerButton";
+import CopyPublicFormLinkButton from "@/components/CopyPublicFormLinkButton";
 import SuperAdminDashboard from "@/components/SuperAdminDashboard";
 import { getActiveCompanyId, requirePageUser } from "@/lib/auth";
 import { getCardQrPath } from "@/lib/card-slug";
@@ -210,7 +210,6 @@ export default async function Dashboard() {
     : isCompanyAdmin
       ? [
           { href: "/create-card", label: "Create card", icon: Plus, primary: true },
-          { href: "/bulk-management", label: "Import / export", icon: Upload },
         ]
       : cards[0]
         ? [
@@ -276,6 +275,7 @@ export default async function Dashboard() {
                       </Link>
                     )
                   ))}
+                  {isCompanyAdmin && company && <CopyPublicFormLinkButton />}
                   {isPlatformWideView && !company && (
                     <p className="self-center text-sm text-blue-100">Select a company in the sidebar to manage its cards.</p>
                   )}

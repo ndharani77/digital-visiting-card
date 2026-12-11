@@ -20,13 +20,23 @@ export default function CompanyProfilePrint({ preview }: { preview: CompanyPrevi
           {preview.about.title && <h2 className="company-brand-text mt-2 text-2xl font-bold tracking-tight">{preview.about.title}</h2>}
           {preview.about.description && <p className="company-brand-text mt-3 whitespace-pre-line text-sm leading-6">{preview.about.description}</p>}
         </header>
-        {preview.about.metrics.length > 0 && <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-          {preview.about.metrics.map((metric) => (
-            <div key={metric.id} className="px-4 py-4">
+        {preview.about.metrics.length > 0 && <div className="relative grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {preview.about.metrics.map((metric, index) => (
+            <div key={metric.id} className={`px-4 py-4 ${index === 1 ? "min-h-[120px] pr-16" : ""}`}>
               <p className="company-brand-text text-2xl font-semibold tracking-tight">{metric.value}</p>
               <p className="company-brand-text-muted mt-1 text-xs leading-5">{metric.label}</p>
             </div>
           ))}
+          {preview.about.metrics.length > 1 && <div className="pointer-events-none absolute right-0 top-0 w-12">
+            <Image
+              src="/great-place-to-work-badge.svg"
+              alt="Great Place to Work Certified, India, August 2026 to August 2027"
+              width={70}
+              height={120}
+              unoptimized
+              className="h-auto w-full object-contain"
+            />
+          </div>}
         </div>}
         <div className="grid gap-4">
           {(preview.about.visionTitle || preview.about.vision) && <article className="rounded-xl border border-slate-200 bg-slate-50/60 p-5 text-justify">

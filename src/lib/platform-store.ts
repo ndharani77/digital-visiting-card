@@ -1,7 +1,11 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createCardSlug, createUniqueCardSlug } from "@/lib/card-slug";
-import { createDefaultCompanyPreview, type CompanyPreviewSettings } from "@/lib/company-content";
+import {
+  createDefaultCompanyPreview,
+  normalizeCompanyPreviewSettings,
+  type CompanyPreviewSettings,
+} from "@/lib/company-content";
 import { DEFAULT_CARD_ACCENT, DEFAULT_CARD_BACKGROUND } from "@/lib/card-defaults";
 import {
   CARD_APPEARANCE_BACKGROUNDS,
@@ -57,6 +61,7 @@ type CardRow = {
   website: string;
   linkedin: string;
   linkedin_name: string;
+  qr_destination_url: string | null;
   is_active: boolean;
   view_count: number;
   preview: CompanyPreviewSettings | null;
@@ -183,7 +188,7 @@ export type ActivityLogOverview = {
 };
 
 export type PublicCardFormSettings = Pick<CompanySettings, "companyName" | "website" | "logoData" | "locations">;
-type NewCardInput = Omit<VisitingCard, "id" | "publicSlug" | "createdAt" | "isActive" | "preview" | "branchName" | "branchId"> & {
+type NewCardInput = Omit<VisitingCard, "id" | "publicSlug" | "qrDestinationUrl" | "createdAt" | "isActive" | "preview" | "branchName" | "branchId"> & {
   branchId?: string | null;
 };
 
@@ -232,6 +237,7 @@ function toVisitingCard(row: CardRow): VisitingCard {
     website: row.company_website,
     linkedin: row.linkedin,
     linkedinName: row.linkedin_name,
+    qrDestinationUrl: row.qr_destination_url ?? undefined,
     logoData: row.card_logo || row.company_logo,
     backgroundColor: DEFAULT_CARD_BACKGROUND,
     accentColor: DEFAULT_CARD_ACCENT,
@@ -247,10 +253,30 @@ function cardProjection(db: ReturnType<typeof getDatabase>) {
     c.id, c.company_id, c.employee_id, c.full_name, c.designation,
     c.branch_id, (SELECT b.name FROM branches b WHERE b.id = c.branch_id) AS branch_name,
     c.country_code, c.mobile, c.whatsapp_number, c.email, c.address, c.website, c.linkedin,
-    c.linkedin_name, c.logo_data AS card_logo, c.is_active, c.view_count, c.preview, c.created_at,
+    c.linkedin_name, c.qr_destination_url, c.logo_data AS card_logo, c.is_active, c.view_count, c.preview, c.created_at,
     co.name AS company_name, co.address AS company_address, co.logo_data AS company_logo,
     co.website AS company_website, co.preview AS company_preview
   `;
+}
+
+function cardSlugExpression(db: ReturnType<typeof getDatabase>) {
+  return db`
+    trim(both '-' from regexp_replace(
+      lower(regexp_replace(concat_ws(' ', c.full_name, coalesce(b.name, co.name)), '&', ' and ', 'g')),
+      '[^[:alnum:]]+', '-', 'g'
+    ))
+  `;
+}
+
+function matchesConfiguredQrDestination(qrDestinationUrl: string | undefined, id: string): boolean {
+  if (!qrDestinationUrl) return false;
+  try {
+    const destination = new URL(qrDestinationUrl);
+    return destination.pathname.replace(/\/+$/, "") === `/card/${encodeURIComponent(id)}` &&
+      destination.searchParams.get("source") === "qr";
+  } catch {
+    return false;
+  }
 }
 
 async function getSelectedCompany(user: AuthUser, requestedCompanyId?: string | null): Promise<string> {
@@ -996,7 +1022,7 @@ export async function getCompanySettings(user: AuthUser, companyId?: string | nu
     website: company.website,
     logoData: company.logoData,
     locations: company.locations ?? [],
-    preview: company.preview,
+    preview: normalizeCompanyPreviewSettings(company.preview) ?? createDefaultCompanyPreview(company.name),
     theme: normalizeCompanyTheme(company.theme),
     cardAppearance: normalizeCardAppearance(company.cardAppearance),
   };
@@ -1220,7 +1246,7 @@ export async function getAllCardsForSuperAdmin(user: AuthUser): Promise<Visiting
 export async function getCardForUser(user: AuthUser, id: string): Promise<VisitingCard | null> {
   if (usesJsonStorage()) {
     const state = await readJsonPlatform();
-    const card = state.cards.find((item) => item.id === id);
+    const card = state.cards.find((item) => item.id === id || item.publicSlug === id);
     if (!card) return null;
     if (user.role === "COMPANY_ADMIN" && card.companyId !== user.companyId) return null;
     if (user.branchId && card.branchId !== user.branchId) return null;
@@ -1242,24 +1268,31 @@ export async function getCardForUser(user: AuthUser, id: string): Promise<Visiti
       ? await db`
           SELECT ${projection}
           FROM cards c JOIN companies co ON co.id = c.company_id
-          WHERE c.id = ${id} AND c.company_id = ${activeCompanyId}
+          LEFT JOIN branches b ON b.id = c.branch_id AND b.company_id = c.company_id
+          WHERE (c.id::text = ${id} OR ${cardSlugExpression(db)} = ${id})
+            AND c.company_id = ${activeCompanyId}
         ` as unknown as CardRow[]
       : await db`
           SELECT ${projection}
           FROM cards c JOIN companies co ON co.id = c.company_id
-          WHERE c.id = ${id}
+          LEFT JOIN branches b ON b.id = c.branch_id AND b.company_id = c.company_id
+          WHERE c.id::text = ${id} OR ${cardSlugExpression(db)} = ${id}
         ` as unknown as CardRow[];
   } else if (user.role === "COMPANY_ADMIN") {
     rows = await db`
       SELECT ${projection}
       FROM cards c JOIN companies co ON co.id = c.company_id
-      WHERE c.id = ${id} AND c.company_id = ${user.companyId}
+      LEFT JOIN branches b ON b.id = c.branch_id AND b.company_id = c.company_id
+      WHERE (c.id::text = ${id} OR ${cardSlugExpression(db)} = ${id})
+        AND c.company_id = ${user.companyId}
     ` as unknown as CardRow[];
   } else {
     rows = await db`
       SELECT ${projection}
       FROM cards c JOIN companies co ON co.id = c.company_id
-      WHERE c.id = ${id} AND c.company_id = ${user.companyId}
+      LEFT JOIN branches b ON b.id = c.branch_id AND b.company_id = c.company_id
+      WHERE (c.id::text = ${id} OR ${cardSlugExpression(db)} = ${id})
+        AND c.company_id = ${user.companyId}
         AND c.employee_id = ${user.employeeId}
     ` as unknown as CardRow[];
   }
@@ -1270,7 +1303,8 @@ export async function getPublicCard(id: string): Promise<{ card: VisitingCard; c
   if (usesJsonStorage()) {
     const state = await readJsonPlatform();
     const storedCard = state.cards.find((item) =>
-      (item.id === id || item.publicSlug === id) && item.isActive
+      (item.id === id || item.publicSlug === id || matchesConfiguredQrDestination(item.qrDestinationUrl, id)) &&
+      item.isActive
     );
     if (!storedCard) return null;
     const company = state.companies.find((item) => item.id === storedCard.companyId && item.status === "active");
@@ -1305,11 +1339,21 @@ export async function getPublicCard(id: string): Promise<{ card: VisitingCard; c
     FROM cards c
     JOIN companies co ON co.id = c.company_id
     JOIN employees e ON e.id = c.employee_id AND e.company_id = c.company_id
-    WHERE c.id = ${id} AND c.is_active = true
+    LEFT JOIN branches b ON b.id = c.branch_id AND b.company_id = c.company_id
+    WHERE (
+        c.id::text = ${id}
+        OR ${cardSlugExpression(db)} = ${id}
+        OR position(${`/card/${encodeURIComponent(id)}`} in c.qr_destination_url) > 0
+      )
+      AND c.is_active = true
       AND co.status = 'active' AND e.status = 'active'
   ` as unknown as CardRow[];
-  if (!rows[0]) return null;
-  const row = rows[0];
+  const row = rows.find((candidate) =>
+    candidate.id === id ||
+    createCardSlug(candidate.full_name, candidate.branch_name ?? candidate.company_name) === id ||
+    matchesConfiguredQrDestination(candidate.qr_destination_url ?? undefined, id)
+  );
+  if (!row) return null;
   const card = toVisitingCard(row);
   delete card.companyId;
   delete card.employeeId;
@@ -1524,7 +1568,7 @@ export async function updateCardFromPublicForm(
 
 export async function findDuplicatePublicCard(
   identifier: string,
-  input: Pick<NewCardInput, "fullName" | "countryCode" | "mobile" | "email">
+  input: Pick<NewCardInput, "email">
 ): Promise<VisitingCard | null> {
   const company = await findPublicCardFormCompany(identifier);
   if (!company) return null;
@@ -1540,16 +1584,9 @@ export async function findDuplicatePublicCard(
     locale: "en",
   };
   const cards = await getCardsForUser(publicFormUser);
-  const name = input.fullName.trim().toLocaleLowerCase();
   const email = input.email.trim().toLocaleLowerCase();
-  const mobile = `${input.countryCode}${input.mobile}`.replace(/[\s().-]/g, "");
 
-  return cards.find((card) => {
-    const cardName = card.fullName.trim().toLocaleLowerCase();
-    const cardEmail = card.email.trim().toLocaleLowerCase();
-    const cardMobile = `${card.countryCode || ""}${card.mobile}`.replace(/[\s().-]/g, "");
-    return cardName === name || cardEmail === email || cardMobile === mobile;
-  }) ?? null;
+  return cards.find((card) => card.email.trim().toLocaleLowerCase() === email) ?? null;
 }
 
 export async function updateCardForUser(
@@ -1689,6 +1726,36 @@ export async function setCardActiveForUser(
       WHERE id = ${employeeId} AND company_id = ${companyId}
     `;
   });
+  return getCardForUser(user, id);
+}
+
+export async function setCardQrDestinationForUser(
+  user: AuthUser,
+  id: string,
+  destinationUrl: string
+): Promise<VisitingCard | null> {
+  const current = await getCardForUser(user, id);
+  if (!current || !canManageCard(user, current.companyId ?? "", current.employeeId ?? "", current.branchId)) return null;
+  const companyId = current.companyId;
+  const employeeId = current.employeeId;
+  if (!companyId || !employeeId) return null;
+
+  if (usesJsonStorage()) {
+    return updateJsonPlatform((state) => {
+      const card = state.cards.find((item) =>
+        item.id === id && item.companyId === companyId && item.employeeId === employeeId
+      );
+      if (!card) return null;
+      card.qrDestinationUrl = destinationUrl;
+      recordActivity(state, user, companyId, "updated-qr-destination", "card", id);
+      return getLocalCard(card, state);
+    });
+  }
+
+  await getDatabase()`
+    UPDATE cards SET qr_destination_url = ${destinationUrl}
+    WHERE id = ${id} AND company_id = ${companyId} AND employee_id = ${employeeId}
+  `;
   return getCardForUser(user, id);
 }
 
