@@ -114,19 +114,24 @@ export default function VisitingCardFace({
 
       <div className="relative z-10 px-5 pb-5 pt-10">
         {onFieldChange ? (
-          <input
-            aria-label="Full name"
-            value={fullName}
-            onChange={(event) => onFieldChange("fullName", event.target.value)}
-            placeholder="Your Name"
-            className="min-h-9 w-full break-words border-b border-transparent bg-transparent text-base font-bold leading-tight tracking-tight text-slate-950 outline-none focus:border-[var(--card-preview-accent)] sm:text-xl"
-          />
+          <>
+            <input
+              aria-label="Full name"
+              value={fullName}
+              onChange={(event) => onFieldChange("fullName", event.target.value)}
+              placeholder="Your Name"
+              className="min-h-9 w-full break-words border-b border-transparent bg-transparent text-base font-bold leading-tight tracking-tight text-slate-950 outline-none focus:border-[var(--card-preview-accent)] sm:text-xl"
+            />
+            <div className="mt-2 h-[2px] w-full bg-[var(--card-preview-accent)]" />
+          </>
         ) : (
-          <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-slate-950">
-            {fullName || (showPlaceholders ? "Your Name" : "")}
-          </h2>
+          <div className="w-fit max-w-full">
+            <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-slate-950">
+              {fullName || (showPlaceholders ? "Your Name" : "")}
+            </h2>
+            <div className="mt-2 h-[2px] w-full bg-[var(--card-preview-accent)]" />
+          </div>
         )}
-        <div className="mt-2 h-[2px] w-fit min-w-24 max-w-full bg-[var(--card-preview-accent)]" />
         {onFieldChange ? (
           <input
             aria-label="Designation"

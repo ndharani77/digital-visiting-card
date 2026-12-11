@@ -174,6 +174,15 @@ export async function PUT(request: Request, context: RouteContext) {
       return NextResponse.json({ message: Object.values(errors)[0], errors }, { status: 400 });
     }
 
+    const duplicateCard = await findDuplicatePublicCard(
+      identifier,
+      { email: String(input.email).trim() },
+      cardId
+    );
+    if (duplicateCard) {
+      return NextResponse.json({ message: "A card with this email already exists." }, { status: 409 });
+    }
+
     const card = await updateCardFromPublicForm(identifier, cardId, {
       fullName: String(input.fullName).trim(),
       designation: String(input.designation).trim(),
@@ -196,7 +205,8 @@ export async function PUT(request: Request, context: RouteContext) {
     return NextResponse.json({ id: card.id }, { status: 200 });
   } catch (error) {
     if (
-      typeof error === "object" && error !== null && "code" in error && error.code === "23505"
+      (typeof error === "object" && error !== null && "code" in error && error.code === "23505") ||
+      (error instanceof Error && error.message === "An employee already exists with this email address in the selected company.")
     ) {
       return NextResponse.json({ message: "A card with this email already exists in this company." }, { status: 409 });
     }

@@ -259,7 +259,7 @@ export default async function Dashboard() {
                             : "border border-white/25 bg-white/5 text-white hover:bg-white/10"
                         }`}
                       >
-                        <Icon size={17} />{label}<ArrowRight size={15} />
+                        <Icon size={17} />{label}{!primary && <ArrowRight size={15} />}
                       </CreateCardDrawerButton>
                     ) : (
                       <Link
@@ -271,7 +271,7 @@ export default async function Dashboard() {
                             : "border border-white/25 bg-white/5 text-white hover:bg-white/10"
                         }`}
                       >
-                        <Icon size={17} />{label}<ArrowRight size={15} />
+                        <Icon size={17} />{label}{!primary && <ArrowRight size={15} />}
                       </Link>
                     )
                   ))}

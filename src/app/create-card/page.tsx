@@ -109,6 +109,7 @@ export default function CreateCardPage() {
   const [checkingExistingCard, setCheckingExistingCard] = useState(false);
   const [existingCardCheckMessage, setExistingCardCheckMessage] = useState("");
   const [existingCardCheckError, setExistingCardCheckError] = useState("");
+  const [existingDuplicateCard, setExistingDuplicateCard] = useState<DuplicatePublicCard | null>(null);
   const duplicateEmailCheckId = useRef(0);
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState("");
@@ -260,8 +261,15 @@ export default function CreateCardPage() {
     setPublicCardCreated(true);
     setExistingCardFound(true);
     setShowPublicPreview(false);
+    setExistingDuplicateCard(null);
     setError("");
     setCorrectionsSaved(false);
+  }
+
+  function showExistingCardLink(card: DuplicatePublicCard) {
+    setExistingDuplicateCard(card);
+    setExistingCardCheckMessage("Email already exists.");
+    setExistingCardCheckError("");
   }
 
   async function checkExistingCardByEmail(email: string) {
@@ -272,6 +280,7 @@ export default function CreateCardPage() {
     setCheckingExistingCard(true);
     setExistingCardCheckMessage("");
     setExistingCardCheckError("");
+    setExistingDuplicateCard(null);
     try {
       const response = await fetch(
         `/api/public/card-form/${encodeURIComponent(publicFormIdentifier)}/check-email?email=${encodeURIComponent(normalizedEmail)}`
@@ -294,7 +303,7 @@ export default function CreateCardPage() {
       if (!isDuplicatePublicCard(result.duplicateCard)) {
         throw new Error("Existing card details are invalid.");
       }
-      openExistingCard(result.duplicateCard);
+      showExistingCardLink(result.duplicateCard);
     } catch (checkError) {
       if (checkId === duplicateEmailCheckId.current) {
         setExistingCardCheckError(checkError instanceof Error ? checkError.message : "Unable to check for an existing card.");
@@ -311,6 +320,7 @@ export default function CreateCardPage() {
       setCheckingExistingCard(false);
       setExistingCardCheckMessage("");
       setExistingCardCheckError("");
+      setExistingDuplicateCard(null);
     }
     if (field === "fullName") {
       value = value.replace(/[^\p{L}\p{M} ]/gu, "");
@@ -421,6 +431,18 @@ export default function CreateCardPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (publicFormIdentifier && checkingExistingCard) {
+      setError("Wait for the email check to finish before continuing.");
+      return;
+    }
+    if (
+      publicFormIdentifier &&
+      !publicCardCreated &&
+      existingDuplicateCard?.email.trim().toLocaleLowerCase() === form.email.trim().toLocaleLowerCase()
+    ) {
+      setError("A card with this email already exists. Open it to edit instead.");
+      return;
+    }
     const validationErrors = validateCardFields(form);
     if (publicFormIdentifier) {
       if (!locations.some((location) => location.id === selectedLocationId)) {
@@ -463,7 +485,7 @@ export default function CreateCardPage() {
       const result = await response.json();
       if (publicFormIdentifier && response.status === 409 && result?.duplicateCard) {
         if (!isDuplicatePublicCard(result.duplicateCard)) throw new Error("Existing card details are invalid.");
-        openExistingCard(result.duplicateCard);
+        showExistingCardLink(result.duplicateCard);
         setLoading(false);
         return;
       }
@@ -606,7 +628,6 @@ export default function CreateCardPage() {
                     linkedinName=""
                     logoData={form.logoData}
                     accentColor={form.accentColor}
-                    showWhatsAppEditor={false}
                     locations={locations}
                     selectedLocationId={selectedLocationId}
                     onLocationChange={(location) => {
@@ -618,6 +639,18 @@ export default function CreateCardPage() {
                       if (field === "mobile") {
                         const mobile = value.replace(/^\+\d+\s*/, "").replace(/\D/g, "").slice(0, 15);
                         update("mobile", mobile);
+                        return;
+                      }
+                      if (field === "whatsappNumber") {
+                        const normalized = value.trim().replace(/[\s().-]/g, "");
+                        const phone = splitInternationalPhoneNumber(normalized, form.whatsappCountryCode);
+                        setForm((current) => ({
+                          ...current,
+                          whatsappCountryCode: phone.countryCode,
+                          whatsappMobile: phone.mobile,
+                          whatsappNumber: normalized,
+                        }));
+                        setFieldErrors((current) => ({ ...current, whatsappNumber: undefined }));
                         return;
                       }
                       if (field === "address") {
@@ -939,8 +972,8 @@ export default function CreateCardPage() {
                     </Fragment>
                   );
                 }
-                return <label key={field.key}>
-                  <span className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">{field.label}{field.key === "linkedin" && publicFormIdentifier && <span className="text-xs font-normal text-slate-400">(optional)</span>}{field.required && <span className="text-red-500"> *</span>}{isFixed && <span className="text-xs font-normal text-slate-400">Fixed</span>}</span>
+                return <div key={field.key}>
+                  <label htmlFor={field.key} className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">{field.label}{field.key === "linkedin" && publicFormIdentifier && <span className="text-xs font-normal text-slate-400">(optional)</span>}{field.required && <span className="text-red-500"> *</span>}{isFixed && <span className="text-xs font-normal text-slate-400">Fixed</span>}</label>
                   <div className={`flex items-center rounded-xl border bg-slate-50 px-3 ${fieldError ? "border-red-500" : "border-slate-200"}`}>
                     <Icon size={17} className="mt-3 shrink-0 text-slate-400" />
                     <input
@@ -968,15 +1001,27 @@ export default function CreateCardPage() {
                   </div>
                   {fieldError && <span id={`${field.key}-error`} className="mt-1 block text-xs text-red-600">{fieldError}</span>}
                   {field.key === "email" && publicFormIdentifier && (
-                    <span id="email-existing-card-status" role="status" className="mt-1 block text-xs text-slate-500">
+                    <div id="email-existing-card-status" role="status" className="mt-1 text-xs text-slate-600">
                       {checkingExistingCard ? "Checking for an existing card..." : existingCardCheckMessage}
-                    </span>
+                      {!checkingExistingCard && existingDuplicateCard && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={() => openExistingCard(existingDuplicateCard)}
+                            className="font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900"
+                          >
+                            Open it to edit
+                          </button>
+                        </>
+                      )}
+                    </div>
                   )}
                   {field.key === "email" && publicFormIdentifier && existingCardCheckError && (
                     <span id="email-existing-card-error" role="alert" className="mt-1 block text-xs text-red-600">{existingCardCheckError}</span>
                   )}
                   {field.helper && <span className="mt-1 block text-xs leading-5 text-slate-500">{field.helper}</span>}
-                </label>;
+                </div>;
               })}
             </div>
             {!publicFormIdentifier && <section aria-labelledby="card-logo-heading" className="mt-7 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">

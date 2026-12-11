@@ -21,19 +21,9 @@ export default function CardPreviewTile({
 
   return (
     <article className="min-w-0">
-      <div className="group relative mx-auto w-full">
+      <div className="group relative z-0 mx-auto w-full hover:z-10 focus-within:z-10">
         <div className="relative rounded-[18px] transition duration-200 group-hover:-translate-y-1 group-hover:shadow-xl focus-within:ring-4 focus-within:ring-blue-500/30">
           <VisitingCardFace {...card} />
-          {!qrDialogOpen && (
-            <span
-              title={`${viewCount} total views`}
-              aria-label={`${viewCount} total views`}
-              className="pointer-events-none absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm"
-            >
-              <Eye size={14} aria-hidden="true" />
-              {viewCount.toLocaleString("en-US")}
-            </span>
-          )}
           <button
             type="button"
             onClick={() => onSelect(card)}
@@ -43,15 +33,27 @@ export default function CardPreviewTile({
           >
             <span className="sr-only">Open full preview</span>
           </button>
-          <div className="absolute bottom-1.5 right-1.5 z-30">
-            <CardActions
-              cardId={card.id}
-              cardName={card.fullName}
-              isActive={card.isActive}
-              qrPath={getCardQrPath(card)}
-              role={role}
-              onQrDialogOpenChange={setQrDialogOpen}
-            />
+          <div className="pointer-events-none absolute inset-0 z-30">
+            {!qrDialogOpen && (
+              <span
+                title={`${viewCount} total views`}
+                aria-label={`${viewCount} total views`}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm"
+              >
+                <Eye size={14} aria-hidden="true" />
+                {viewCount.toLocaleString("en-US")}
+              </span>
+            )}
+            <div className="pointer-events-auto absolute bottom-3 right-3">
+              <CardActions
+                cardId={card.id}
+                cardName={card.fullName}
+                isActive={card.isActive}
+                qrPath={getCardQrPath(card)}
+                role={role}
+                onQrDialogOpenChange={setQrDialogOpen}
+              />
+            </div>
           </div>
         </div>
       </div>

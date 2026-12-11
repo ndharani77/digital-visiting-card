@@ -86,7 +86,10 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   } catch (error) {
     const authResponse = authFailureResponse(error);
     if (authResponse) return authResponse;
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+    if (
+      (typeof error === "object" && error !== null && "code" in error && error.code === "23505") ||
+      (error instanceof Error && error.message === "An employee already exists with this email address in the selected company.")
+    ) {
       return NextResponse.json({ message: "A card with this email already exists in this company." }, { status: 409 });
     }
     console.error("Unable to update visiting card:", error);

@@ -1568,7 +1568,8 @@ export async function updateCardFromPublicForm(
 
 export async function findDuplicatePublicCard(
   identifier: string,
-  input: Pick<NewCardInput, "email">
+  input: Pick<NewCardInput, "email">,
+  excludeCardId?: string
 ): Promise<VisitingCard | null> {
   const company = await findPublicCardFormCompany(identifier);
   if (!company) return null;
@@ -1586,7 +1587,9 @@ export async function findDuplicatePublicCard(
   const cards = await getCardsForUser(publicFormUser);
   const email = input.email.trim().toLocaleLowerCase();
 
-  return cards.find((card) => card.email.trim().toLocaleLowerCase() === email) ?? null;
+  return cards.find((card) =>
+    card.id !== excludeCardId && card.email.trim().toLocaleLowerCase() === email
+  ) ?? null;
 }
 
 export async function updateCardForUser(
